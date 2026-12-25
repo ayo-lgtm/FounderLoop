@@ -1,42 +1,142 @@
-"""Install an unused copy into a new folder or a clean existing Git root."""
+"""Install FounderLoop into a new folder or a clean existing Git project.
+
+    python3 install.py PROJECT            # Lite: notebook and assistant rules only
+    python3 install.py --pro PROJECT      # Pro: adds the monitor, checks and dashboard
+    python3 install.py --dry-run ...      # show the plan, change nothing
+
+Lite needs no monitor. Pro needs Git and Python 3.10+.
+Existing assistant instruction files (AGENTS.md, CLAUDE.md, GEMINI.md, Copilot) are kept:
+FounderLoop's rules are appended between marker comments. Running --pro on a Lite project
+upgrades it in place and keeps every note. Nothing is ever committed.
+"""
 from pathlib import Path as P
-import subprocess as sp, sys, shutil, argparse
-parser=argparse.ArgumentParser()
-parser.add_argument('project',type=P)
-parser.add_argument('--dry-run',action='store_true')
-args=parser.parse_args()
-base=P(__file__).resolve().parent
-src=base/'Template'
-dst=args.project.resolve()
-def stop(msg):sys.exit('Stopped. '+msg)
-if not shutil.which('git') or sys.version_info<(3,10):stop('Install Git and Python 3.10 or newer.')
-if dst==base or base in dst.parents or dst in base.parents:stop('Choose a project outside the distribution folder.')
-if (src/'product-knowledge/16-AUDIT-HISTORY/events.jsonl').stat().st_size:stop('Use a fresh, blank distribution.')
-def git(*a):return sp.run(['git','-C',str(dst),*a],capture_output=True,text=True)
-existing=dst.exists()
-if existing and not dst.is_dir():stop('Choose a folder.')
-if existing and any(dst.iterdir()):
-    if git('rev-parse','--show-toplevel').returncode or P(git('rev-parse','--show-toplevel').stdout.strip()).resolve()!=dst:stop('Use a clean Git project root or an empty folder.')
-    status=git('status','--porcelain')
-    if status.returncode or status.stdout:stop('Preserve pending work first. Use a clean branch.')
-new=not (dst/'.git').exists()
-if new:
-    ancestor=dst
-    while not ancestor.exists():ancestor=ancestor.parent
-    if sp.run(['git','-C',str(ancestor),'rev-parse','--show-toplevel'],capture_output=True).returncode==0:stop('Avoid a nested repository.')
-files=[p for p in src.rglob('*') if p.is_file() and '__pycache__' not in p.parts and '.git' not in p.parts]
-if not files:stop('Template missing.')
-for p in files:
-    q=dst/p.relative_to(src)
-    if p.is_symlink() or q.exists() or q.is_symlink() or q.resolve()!=q:stop(f'Conflict at {q}. No changes made. Merge instructions manually on a separate branch.')
-print('Planned new files:',len(files))
-if args.dry_run:sys.exit()
-dst.mkdir(parents=True,exist_ok=True)
-if new:sp.run(['git','init','-q',str(dst)],check=True)
-for p in files:
-    q=dst/p.relative_to(src)
-    q.parent.mkdir(exist_ok=True,parents=True)
-    with q.open('xb') as f:f.write(p.read_bytes())
-for action in ['sync','check']:
-    sp.run([sys.executable,'-I','.product-framework/loop.py',action],cwd=dst,check=True)
-print('Installed. Open',dst/'MY-PRODUCT.html','· Monitoring is opt-in. No files committed.')
+import argparse, re, shutil, subprocess as sp, sys
+
+BLOCK = re.compile(r'<!-- FounderLoop:start[^>]*-->.*?<!-- FounderLoop:end -->', re.S)
+MARKED = {'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'}
+
+
+def stop(msg):
+    sys.exit('Stopped. ' + msg + ' No changes were made.')
+
+
+def files_in(folder):
+    return {p.relative_to(folder).as_posix(): p for p in sorted(folder.rglob('*'))
+            if p.is_file() and '__pycache__' not in p.parts and '.git' not in p.parts}
+
+
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors='replace')  # older Windows consoles cannot print every character
+    parser = argparse.ArgumentParser(description='Install FounderLoop into a project folder.')
+    parser.add_argument('project', type=P)
+    parser.add_argument('--pro', action='store_true', help='also install the monitor, checks and dashboard')
+    parser.add_argument('--dry-run', action='store_true', help='show what would happen without changing anything')
+    args = parser.parse_args()
+    base = P(__file__).resolve().parent
+    dst = args.project.expanduser().resolve()
+    if sys.version_info < (3, 10):
+        stop('Install Python 3.10 or newer.')
+    has_git = bool(shutil.which('git'))
+    if args.pro and not has_git:
+        stop('FounderLoop Pro needs Git. Install Git, or run without --pro for Lite.')
+    if dst == base or base in dst.parents or dst in base.parents:
+        stop('Choose a project folder outside the FounderLoop kit.')
+    lite, pro = files_in(base / 'Lite'), files_in(base / 'Pro')
+    if not lite or not pro:
+        stop('The kit is incomplete. Download it again.')
+    if (base / 'Pro/product-knowledge/.founderloop/events.jsonl').stat().st_size:
+        stop('This kit has been used. Download a fresh, blank copy.')
+    source = {**lite, **pro} if args.pro else dict(lite)
+
+    def git(*a):
+        return sp.run(['git', '-C', str(dst), *a], capture_output=True, text=True)
+
+    if dst.exists() and not dst.is_dir():
+        stop('The project path is a file. Choose a folder.')
+    existing = dst.exists() and any(dst.iterdir())
+    if existing:
+        top = git('rev-parse', '--show-toplevel') if has_git else None
+        if not top or top.returncode or P(top.stdout.strip()).resolve() != dst:
+            stop('Use an empty folder or the top folder of a Git project, so every change can be reviewed and undone.')
+        status = git('status', '--porcelain')
+        if status.returncode or status.stdout.strip():
+            stop('Save (commit) or set aside your pending changes first, so this install can be reviewed on its own.')
+    if (dst / '.product-framework/loop.py').exists():
+        stop('FounderLoop Pro is already installed here. To update it, see product-knowledge/ADVANCED.md.')
+    agents = (dst / 'AGENTS.md').read_text(encoding='utf-8') if (dst / 'AGENTS.md').is_file() else ''
+    upgrading = 'FounderLoop:start lite' in agents
+    if upgrading and not args.pro:
+        stop('FounderLoop Lite is already installed here. Use --pro to upgrade.')
+    new_repo = has_git and not (dst / '.git').exists()
+    if new_repo:
+        ancestor = dst
+        while not ancestor.exists():
+            ancestor = ancestor.parent
+        if sp.run(['git', '-C', str(ancestor), 'rev-parse', '--show-toplevel'], capture_output=True).returncode == 0:
+            stop('This folder is inside another Git project. Choose a folder outside it.')
+
+    plan = []  # (action, relative path, new bytes)
+    for rel, src in source.items():
+        q = dst / rel
+        data = src.read_bytes()
+        if q.is_symlink() or (q.exists() and q.resolve() != q):
+            stop(f'{rel} is a link. Resolve it by hand.')
+        if not q.exists():
+            plan.append(('create', rel, data))
+            continue
+        if q.read_bytes() == data:
+            continue
+        if rel in MARKED:
+            old = q.read_text(encoding='utf-8')
+            ours = BLOCK.search(data.decode('utf-8')).group(0)
+            found = BLOCK.search(old)
+            if not found:
+                plan.append(('append rules to', rel, (old.rstrip('\n') + '\n\n' + ours + '\n').encode('utf-8')))
+            elif found.group(0) == ours:
+                continue
+            elif upgrading and rel in lite and found.group(0) == BLOCK.search(lite[rel].read_text(encoding='utf-8')).group(0):
+                plan.append(('upgrade rules in', rel, old.replace(found.group(0), ours).encode('utf-8')))
+            else:
+                stop(f'The FounderLoop section in {rel} was edited. Merge it by hand on a separate branch.')
+        elif upgrading and rel in lite:
+            continue  # the founder's own notes from Lite; keep them
+        else:
+            stop(f'{rel} already exists and differs. Merge it by hand on a separate branch.')
+
+    edition = 'Pro' if args.pro else 'Lite'
+    print(f'FounderLoop {edition} → {dst}')
+    created = 0
+    for action, rel, _ in plan:
+        if action == 'create':
+            created += 1
+        else:
+            print(f'  will {action} {rel}')
+    print(f'  will create {created} files' + (' (your existing notes are kept)' if upgrading else ''))
+    if args.dry_run:
+        print('Dry run only. Nothing changed.')
+        return
+    dst.mkdir(parents=True, exist_ok=True)
+    if new_repo:
+        sp.run(['git', 'init', '-q', str(dst)], check=True)
+    for action, rel, data in plan:
+        q = dst / rel
+        q.parent.mkdir(parents=True, exist_ok=True)
+        with q.open('xb' if action == 'create' else 'wb') as f:
+            f.write(data)
+    if args.pro:
+        for action in ('sync', 'check'):
+            sp.run([sys.executable, '-I', '.product-framework/loop.py', action], cwd=dst, check=True)
+    print(f'\nInstalled FounderLoop {edition}. Nothing was committed; review the changes with Git before saving them.')
+    print('Next steps:')
+    print('  1. Write your idea in', dst / 'product-knowledge/01-MY-IDEA/IDEA.md')
+    print('  2. Tell your coding assistant: "Read AGENTS.md and tell me where we are."')
+    if args.pro:
+        print('  3. Open', dst / 'MY-PRODUCT.html', 'in a browser after each session.')
+        print('     Optional: start the background monitor with  python3 -I .product-framework/loop.py on')
+    else:
+        print('  3. After each session, read the newest entry in product-knowledge/03-PROJECT-MEMORY/HANDOFF-LOG.md')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,120 @@
+"""Check the installer paths and the kit's documents. Writes only to temporary folders.
+
+Run from the kit root:  python kit_test.py
+"""
+from pathlib import Path as P
+import re, subprocess as sp, sys, tempfile
+
+KIT = P(__file__).resolve().parent
+
+
+def run(*a, cwd=None, ok=True):
+    t = sp.run(a, cwd=cwd, capture_output=True, text=True, encoding='utf-8')
+    assert (t.returncode == 0) == ok, (a, t.stdout, t.stderr)
+    return t.stdout + t.stderr
+
+
+def install(dst, *flags, ok=True):
+    return run(sys.executable, str(KIT / 'install.py'), *flags, str(dst), ok=ok)
+
+
+def git(d, *a):
+    return run('git', '-C', str(d), *a)
+
+
+def commit(d, msg):
+    git(d, 'add', '-A')
+    git(d, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', msg)
+
+
+def tree(d):
+    return {p.relative_to(d).as_posix() for p in d.rglob('*') if p.is_file() and '.git' not in p.relative_to(d).parts}
+
+
+lite_files = {p.relative_to(KIT / 'Lite').as_posix() for p in (KIT / 'Lite').rglob('*') if p.is_file()}
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = P(tmp)
+
+    # 1. Lite into a new folder: notebook only, no monitor.
+    a = tmp / 'new-app'
+    out = install(a, '--dry-run')
+    assert 'Dry run' in out and not a.exists()
+    install(a)
+    assert tree(a) == lite_files, tree(a) ^ lite_files
+    assert len([p for p in (a / 'product-knowledge').iterdir() if p.is_dir()]) == 5
+    install(a, ok=False)  # already installed
+    print('PASS Lite install into a new folder, dry run, repeat refused')
+
+    # 2. Founder writes notes, then upgrades to Pro. Notes survive; rules are upgraded.
+    idea = a / 'product-knowledge/01-MY-IDEA/IDEA.md'
+    log = a / 'product-knowledge/03-PROJECT-MEMORY/HANDOFF-LOG.md'
+    idea.write_text(idea.read_text(encoding='utf-8') + '\nA booking app for one studio.\n', encoding='utf-8')
+    log.write_text(log.read_text(encoding='utf-8') + '\n### 2026-01-01 · Test\nGoal: keep me\n', encoding='utf-8')
+    install(a, '--pro', ok=False)  # uncommitted notes: refused
+    commit(a, 'lite notes')
+    before = tree(a)
+    out = install(a, '--pro', '--dry-run')
+    assert 'upgrade rules in AGENTS.md' in out and tree(a) == before
+    install(a, '--pro')
+    assert 'A booking app for one studio.' in idea.read_text(encoding='utf-8')
+    assert 'keep me' in log.read_text(encoding='utf-8')
+    agents = (a / 'AGENTS.md').read_text(encoding='utf-8')
+    assert 'FounderLoop:start pro' in agents and 'FounderLoop:start lite' not in agents
+    assert (a / 'MY-PRODUCT.html').exists() and (a / '.product-framework/loop.py').exists()
+    run(sys.executable, '-I', '.product-framework/loop.py', 'check', cwd=a)
+    commit(a, 'pro')
+    install(a, '--pro', ok=False)  # already Pro
+    print('PASS Lite to Pro upgrade keeps notes, replaces rules, passes check')
+
+    # 3. Existing project with its own assistant rules: rules are appended, never replaced.
+    b = tmp / 'existing'
+    b.mkdir()
+    git(b, 'init', '-q')
+    (b / 'CLAUDE.md').write_text('# My rules\nUse tabs.\n', encoding='utf-8')
+    (b / 'AGENTS.md').write_text('# Team rules\nRun lint.\n', encoding='utf-8')
+    (b / 'app.py').write_text('print("hi")\n', encoding='utf-8')
+    commit(b, 'app')
+    out = install(b, '--pro', '--dry-run')
+    assert 'append rules to CLAUDE.md' in out and 'append rules to AGENTS.md' in out
+    install(b, '--pro')
+    claude = (b / 'CLAUDE.md').read_text(encoding='utf-8')
+    agents = (b / 'AGENTS.md').read_text(encoding='utf-8')
+    assert claude.startswith('# My rules\nUse tabs.') and '@AGENTS.md' in claude
+    assert agents.startswith('# Team rules\nRun lint.') and 'FounderLoop:start pro' in agents
+    run(sys.executable, '-I', '.product-framework/loop.py', 'check', cwd=b)
+    print('PASS existing instruction files kept and extended')
+
+    # 4. Refusals change nothing.
+    c = tmp / 'dirty'
+    c.mkdir()
+    git(c, 'init', '-q')
+    (c / 'x.txt').write_text('x', encoding='utf-8')
+    install(c, ok=False)
+    commit(c, 'x')
+    (c / 'product-knowledge').mkdir()
+    (c / 'product-knowledge/README.md').write_text('mine', encoding='utf-8')
+    commit(c, 'own readme')
+    snapshot = tree(c)
+    out = install(c, ok=False)
+    assert 'already exists' in out and tree(c) == snapshot
+    d = tmp / 'edited'
+    install(d)
+    (d / 'AGENTS.md').write_text((d / 'AGENTS.md').read_text(encoding='utf-8').replace('one small change', 'many changes'), encoding='utf-8')
+    commit(d, 'edited block')
+    out = install(d, '--pro', ok=False)
+    assert 'was edited' in out
+    inside = tmp / 'new-app' / 'nested'
+    install(inside, ok=False)
+    print('PASS dirty tree, conflicting file, edited rules and nested folder are refused')
+
+# 5. Documents: no stale references to the 1.0 layout outside the upgrade guide.
+stale = re.compile(r'folder (0[2-9]|1\d|20)\b|1[2-9]-[A-Z]|START-HERE\.txt|PRODUCT-FRAMEWORK\.md|0[2-9]-MY-IDEAS|07-PROJECT-MEMORY')
+docs = [p for p in [*KIT.glob('*.html'), *KIT.glob('*.md'), *(KIT / 'Lite').rglob('*'), *(KIT / 'Pro').rglob('*')]
+        if p.is_file() and p.suffix in ('.md', '.html', '.mdc', '.txt') and p.name != 'ADVANCED.md' and 'Example' not in p.parts]
+problems = [f'{p.relative_to(KIT)}: {m.group(0)}' for p in docs for m in [stale.search(p.read_text(encoding='utf-8'))] if m]
+assert not problems, problems
+for page in KIT.glob('*.html'):
+    for link in re.findall(r'href="([^"#:]+)"', page.read_text(encoding='utf-8')):
+        assert (KIT / link).exists(), f'{page.name} links to missing {link}'
+print('PASS', len(docs), 'documents use the current layout and every local link resolves')

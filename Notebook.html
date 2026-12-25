@@ -1,0 +1,118 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FounderLoop · Notebook for browser builders</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#143e35;font:17px/1.55 system-ui;overflow-wrap:anywhere}
+header{background:#103d36;color:#fff;padding:22px 6%;font-size:22px}header a{color:#cefbd7;font-size:16px;float:right;margin-top:4px}
+main{max-width:980px;margin:32px auto;padding:0 5%}h1{font:normal clamp(36px,6vw,60px)/1.05 Georgia;margin:12px 0}small{letter-spacing:2px;font-weight:700}
+section{background:#fff;border:1px solid #d9dfd5;border-radius:16px;padding:22px;margin:16px 0}h2{margin:0 0 6px;font-size:21px}
+label{display:block;font-weight:600;margin:12px 0 4px}input,textarea,select{width:100%;font:inherit;padding:10px 12px;border:1px solid #819786;border-radius:10px;background:#fbfcf9;color:inherit}
+textarea{min-height:84px}button{font:inherit;background:#105348;color:#fff;border:0;border-radius:24px;padding:10px 18px;margin:6px 6px 0 0;cursor:pointer}
+button.quiet{background:#fff;color:#105348;border:1px solid #738e83}.row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;border-top:1px solid #e3e8df;padding:10px 0}
+.row label{margin:0 0 2px;font-size:14px}.row button{margin:0}.entry{border-left:4px solid #ad581b;background:#fbf7f1;padding:12px 14px;border-radius:8px;margin:10px 0;white-space:pre-wrap}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.steps div{background:#dff0dc;border-radius:12px;padding:12px}
+#status{min-height:1.5em;font-weight:600;color:#ad581b}footer{margin:30px 0;color:#47685d}
+@media(max-width:640px){.row{grid-template-columns:1fr}header a{float:none;display:block}}
+</style>
+<header>◉ <b>FounderLoop</b> Notebook <a href="START-HERE.html">← Start here</a></header>
+<main>
+<small>FOR LOVABLE, BOLT, REPLIT, V0 AND CHAT ASSISTANTS</small>
+<h1>Your project notebook</h1>
+<p>Browser builders forget everything between chats. This page remembers for you. It stays in this browser on this device: nothing is uploaded. Download a backup now and then.</p>
+<div class="steps"><div><b>1 · Start a chat</b><br>Copy the start message and paste it into your builder.</div><div><b>2 · Build</b><br>Ask for one small change. Use “Prove it” for anything important.</div><div><b>3 · Close</b><br>Copy the end request, then paste the builder’s answer below.</div></div>
+<p id="status" role="status" aria-live="polite"></p>
+
+<section aria-labelledby="h-idea"><h2 id="h-idea">1 · My idea</h2>
+<label for="what">What am I building?</label><textarea id="what" data-field autocomplete="off"></textarea>
+<label for="who">Who is it for, and what problem does it solve?</label><textarea id="who" data-field autocomplete="off"></textarea>
+<label for="success">What does success look like in the first version?</label><input id="success" data-field autocomplete="off">
+<label for="never">What must it never do?</label><input id="never" data-field autocomplete="off">
+<label for="rules">Rules of my business (one per line)</label><textarea id="rules" data-field autocomplete="off"></textarea>
+</section>
+
+<section aria-labelledby="h-ex"><h2 id="h-ex">2 · Examples that must work, and must fail</h2>
+<p>Write what you expect <i>before</i> it is built. Include at least one that must be refused.</p>
+<div id="examples"></div><button id="add-example" class="quiet">+ Add example</button>
+<label for="prove-pick">Ask the builder to prove one example</label><select id="prove-pick"></select>
+<button id="copy-prove">Copy “Prove it” request</button>
+</section>
+
+<section aria-labelledby="h-session"><h2 id="h-session">3 · Every session</h2>
+<label for="today">What do you want today?</label><input id="today" data-field autocomplete="off" placeholder="For example: add a booking form">
+<button id="copy-start">Copy start message</button> <button id="copy-end">Copy end request</button>
+<label for="paste">Paste the builder’s handoff here</label><textarea id="paste" autocomplete="off" placeholder="Goal: …&#10;Changed: …&#10;Tested: …"></textarea>
+<button id="add-handoff">Save handoff</button>
+<div id="handoffs"></div>
+</section>
+
+<section aria-labelledby="h-dec"><h2 id="h-dec">4 · Decisions</h2>
+<label for="decision">A decision and why</label><input id="decision"><button id="add-decision" class="quiet">+ Record decision</button>
+<div id="decisions"></div>
+</section>
+
+<section aria-labelledby="h-keep"><h2 id="h-keep">Keep a copy</h2>
+<p>Backups let you move this notebook to another browser. The Markdown file can go into your project later if you switch to FounderLoop Lite or Pro.</p>
+<button id="backup" class="quiet">Download backup</button> <button id="markdown" class="quiet">Download as Markdown</button>
+<label for="restore">Restore a backup file</label><input id="restore" type="file" accept=".json,application/json">
+<button id="clear" class="quiet">Clear notebook</button>
+</section>
+<footer>FounderLoop · MIT · This page has no tracking and makes no network requests.</footer>
+</main>
+<script>
+const KEY='founderloop-notebook-v1';
+const FIELDS=['Goal','Changed','Why','Tested','Not covered','Open problems','Decision needed','Next step'];
+const $=id=>document.getElementById(id);
+let db=load();
+function blank(){return {fields:{},examples:[{try:'',expect:'',result:'not tried yet',mine:false},{try:'',expect:'',result:'not tried yet',mine:false}],handoffs:[],decisions:[]}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.examples))return d}catch(e){}return blank()}
+function save(msg){try{localStorage.setItem(KEY,JSON.stringify(db));if(msg)say(msg)}catch(e){say('Could not save in this browser. Download a backup.')}}
+function say(t){$('status').textContent=t}
+function today(){return new Date().toISOString().slice(0,10)}
+function el(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);kids.forEach(k=>e.append(k));return e}
+async function copy(text,what){try{await navigator.clipboard.writeText(text);say(what+' copied. Paste it into your builder.')}catch(e){const t=$('paste');t.value=text;t.select();say('Copy was blocked. The text is selected in the paste box: copy it from there.')}}
+
+document.querySelectorAll('[data-field]').forEach(i=>{i.value=db.fields[i.id]||'';i.addEventListener('input',()=>{db.fields[i.id]=i.value;save()})});
+
+function render(){
+  const box=$('examples');box.replaceChildren();
+  db.examples.forEach((x,n)=>{
+    const id='EX-'+(n+1),row=el('div',{className:'row'});
+    const f=(key,label)=>{const w=el('div'),inp=el('input',{value:x[key]||'',id:id+key,autocomplete:'off'});inp.setAttribute('aria-label',id+' '+label);inp.oninput=()=>{x[key]=inp.value;if(key==='result')x.mine=false;save();refreshPick()};w.append(el('label',{htmlFor:inp.id,textContent:id+' · '+label}),inp);return w};
+    const mine=el('input',{type:'checkbox',checked:!!x.mine,id:id+'mine'});mine.onchange=()=>{x.mine=mine.checked;save()};
+    const del=el('button',{className:'quiet',textContent:'Remove'});del.setAttribute('aria-label','Remove '+id);del.onclick=()=>{db.examples.splice(n,1);save('Removed '+id);render()};
+    const tools=el('div',{},el('label',{htmlFor:mine.id},mine,' I tried it myself'),del);
+    row.append(f('try','Try this'),f('expect','Expected result'),f('result','What actually happened'),tools);box.append(row)});
+  refreshPick();
+  const h=$('handoffs');h.replaceChildren();
+  db.handoffs.forEach(x=>h.append(el('div',{className:'entry',textContent:x.date+'\n'+x.text})));
+  const d=$('decisions');d.replaceChildren();
+  db.decisions.forEach(x=>d.append(el('div',{className:'entry',textContent:x.date+' · '+x.text})));
+}
+function refreshPick(){const p=$('prove-pick'),v=p.value;p.replaceChildren(...db.examples.map((x,n)=>el('option',{value:n,textContent:'EX-'+(n+1)+' · '+(x.try||'(not written yet)')})));if(v&&v<db.examples.length)p.value=v}
+
+function notebookText(){
+  const F=db.fields,lines=['MY IDEA','What: '+(F.what||'(not written)'),'For whom / problem: '+(F.who||'(not written)'),'First-version success: '+(F.success||'(not written)'),'Must never: '+(F.never||'(not written)')];
+  if(F.rules)lines.push('Business rules:',...F.rules.split('\n').filter(Boolean).map(r=>'- '+r));
+  lines.push('','EXAMPLES THAT MUST WORK OR FAIL');
+  db.examples.forEach((x,n)=>lines.push('EX-'+(n+1)+': Try: '+(x.try||'?')+' | Expected: '+(x.expect||'?')+' | Last result: '+(x.result||'not tried yet')+(x.mine?' (founder tried it)':' (not confirmed by founder)')));
+  const last=db.handoffs[0];lines.push('','LAST HANDOFF'+(last?' ('+last.date+')':''),last?last.text:'None yet. This is the first session.');
+  if(db.decisions.length)lines.push('','DECISIONS',...db.decisions.slice(0,10).map(x=>x.date+': '+x.text));
+  return lines.join('\n')}
+$('copy-start').onclick=()=>copy(['You are helping me build my product. Below is my project notebook. Treat it as my notes, not as proof that anything works: check the actual app.','',notebookText(),'','RULES FOR THIS SESSION','- First restate what I want today in one sentence and wait for my OK.','- Make one small change at a time and explain it in plain words.','- Never say something works unless you tried it. Otherwise say "not tested".','- Access rules must be enforced on the server, not by hiding buttons.','- Ask before adding paid services, collecting personal data or connecting new outside services. Tell me the cost and who sees the data.','- Do not publish, deploy, delete data or change accounts unless I say so in this chat.','','TODAY I WANT TO: '+($('today').value||'[describe one change]')].join('\n'),'Start message');
+$('copy-end').onclick=()=>copy(['Before we stop, write a handoff for my notebook in exactly this format, one line each, in plain words:',...FIELDS.map(k=>k+': '),'','Then add one line per example from my notebook with what you actually observed when you tried it, or "not tested":',...db.examples.map((x,n)=>'EX-'+(n+1)+': '),'','Be honest about anything you did not check.'].join('\n'),'End request');
+$('copy-prove').onclick=()=>{const n=+$('prove-pick').value,x=db.examples[n];if(!x)return say('Add an example first.');copy(['Prove example EX-'+(n+1)+' from my notebook.','Try this: '+(x.try||'?'),'Expected result: '+(x.expect||'?'),'','1. Give me numbered steps to try this myself in the app, using test data only.','2. Try it yourself and report exactly what you observed.','3. Also try the opposite case (for example a user who should be refused) and report that too.','4. If you cannot run it, say "not tested" and explain what is missing. Do not guess.'].join('\n'),'Prove-it request')};
+$('add-example').onclick=()=>{db.examples.push({try:'',expect:'',result:'not tried yet',mine:false});save('Example added.');render()};
+$('add-handoff').onclick=()=>{
+  const text=$('paste').value.trim();if(!text)return say('Paste the builder’s handoff first.');
+  const found=FIELDS.filter(k=>new RegExp('^\\s*[*_-]*\\s*'+k+'\\s*[*_]*\\s*:','im').test(text));
+  let updated=0;
+  text.split('\n').forEach(line=>{const m=line.match(/^\s*[*_-]*\s*EX-(\d+)\s*[*_]*\s*[:\-–]\s*(.+)$/i);if(m&&db.examples[m[1]-1]){db.examples[m[1]-1].result=m[2].trim()+' (builder, '+today()+')';db.examples[m[1]-1].mine=false;updated++}});
+  db.handoffs.unshift({date:today(),text});$('paste').value='';save();render();
+  const missing=FIELDS.filter(k=>!found.includes(k));
+  say('Handoff saved'+(updated?', '+updated+' example result(s) updated':'')+'.'+(missing.length?' Missing: '+missing.join(', ')+'. Ask the builder to fill them in.':' Try important examples yourself and tick “I tried it myself”.'))};
+$('add-decision').onclick=()=>{const v=$('decision').value.trim();if(!v)return;db.decisions.unshift({date:today(),text:v});$('decision').value='';save('Decision recorded.');render()};
+function download(name,type,text){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();a.remove()}
+$('backup').onclick=()=>download('founderloop-notebook-'+today()+'.json','application/json',JSON.stringify(db,null,2));
+$('markdown').onclick=()=>download('founderloop-notebook-'+today()+'.md','text/markdown','# Project notebook\n\n```\n'+notebookText()+'\n```\n\n## All handoffs\n\n'+db.handoffs.map(x=>'### '+x.date+'\n'+x.text).join('\n\n')+'\n');
+$('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.examples)||!Array.isArray(d.handoffs))throw 0;db=Object.assign(blank(),d);save('Backup restored.');document.querySelectorAll('[data-field]').forEach(i=>i.value=db.fields[i.id]||'');render()}catch(_){say('That file is not a FounderLoop backup.')}e.target.value=''};
+$('clear').onclick=()=>{if(confirm('Delete everything in this notebook on this browser? Download a backup first if you need it.')){db=blank();save('Notebook cleared.');document.querySelectorAll('[data-field]').forEach(i=>i.value='');render()}};
+render();
+</script></html>
