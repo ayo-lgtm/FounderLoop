@@ -358,6 +358,7 @@ def tick(cmd,args):
         if cmd=='test': need(not rows[-1]['data']['exit'] and not mismatch,'Test failed or comparison disagreed')
 def main():
     global local,anchor,sig
+    os.chdir(P.cwd().resolve())
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
     sys.stdin.reconfigure(encoding='utf-8-sig')

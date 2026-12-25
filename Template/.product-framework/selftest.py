@@ -10,7 +10,7 @@ def workspace():
         try: yield tmp
         finally: os.chdir(initial)
 with workspace() as tmp:
-    d=P(tmp)/'project'
+    d=P(tmp).resolve()/'project'
     shutil.copytree('.',d,ignore=shutil.ignore_patterns('.git','__pycache__'))
     os.chdir(d)
     def call(*a,stdin=None,ok=True):

@@ -2,7 +2,7 @@ from pathlib import Path as P
 import tempfile,shutil,sys,json,subprocess as sp
 root=P.cwd()
 with tempfile.TemporaryDirectory() as tmp:
- d=P(tmp)/'demo'
+ d=P(tmp).resolve()/'demo'
  sp.run([sys.executable,'install.py',str(d)],check=True)
  for n in ['index.html','booking.py','probe.py']:shutil.copy(root/'Example'/n,d/n)
  def loop(*args,note=None,ok=True):
