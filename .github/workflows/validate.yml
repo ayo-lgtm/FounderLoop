@@ -1,0 +1,68 @@
+name: FounderLoop checks
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  portability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python make_example.py
+      - run: python .product-framework/graph_test.py
+        working-directory: Template
+      - run: python .product-framework/meaning_test.py
+        working-directory: Template
+      - run: python .product-framework/selftest.py
+        working-directory: Template
+  optional-graph:
+    if: github.repository == 'ayo-lgtm/FounderLoop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Exercise optional graph on synthetic code only
+        run: |
+          docker run -d --name omni --network host --cpus=4 -v omni:/spanner us-docker.pkg.dev/spanner-omni/images/spanner-omni:2026.r4-lts.3 start-single-server
+          npm install -g @google-cloud/spannercg@0.1.19
+          for attempt in {1..12}; do docker exec omni /google/spanner/bin/spanner databases list && break; sleep 5; done
+          spannercg setup --backend omni
+          mkdir "$RUNNER_TEMP/fern"
+          cp Example/*.py "$RUNNER_TEMP/fern"
+          cd "$RUNNER_TEMP/fern"
+          git init -q
+          git remote add origin https://github.com/ayo-lgtm/fern.git
+          git add .
+          git -c user.name=Test -c user.email=test@example.invalid commit -qm sample
+          spannercg index --store-source
+          export FOUNDER_SPANNERCG=ayo-lgtm/fern
+          python3 "$GITHUB_WORKSPACE/Template/.product-framework/loop.py" spanner ayo-lgtm/fern callers reserve | tee report.txt
+          grep -i probe report.txt
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright && python3 -m playwright install chromium
+      - run: python3 ui_test.py

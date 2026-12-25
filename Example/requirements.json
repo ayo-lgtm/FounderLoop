@@ -1,0 +1,29 @@
+[
+  {
+    "id": "REQ-1",
+    "intent": "Do not let two visitors reserve the same studio hour.",
+    "acceptance": "A second request for the same hour in one session is rejected.",
+    "explanation": "The local model remembers reserved hours until it closes.",
+    "data": "Hours only, in memory. No names.",
+    "cost": "No paid services.",
+    "risk": "Separate devices can still book the same hour.",
+    "manual": "Open the demo and select 10 AM twice.",
+    "sources": [
+      "booking.py"
+    ],
+    "tests": [
+      "probe.py"
+    ],
+    "depends": [],
+    "expected": {
+      "First request": "Confirmed",
+      "Repeat request": "Already booked",
+      "Closed time": "Unavailable"
+    },
+    "claims": {
+      "First request": "Confirmed",
+      "Repeat request": "Already booked",
+      "Closed time": "Unavailable"
+    }
+  }
+]

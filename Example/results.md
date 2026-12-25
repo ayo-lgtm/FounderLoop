@@ -1,0 +1,1 @@
+REQ-1 · Local check passed {"exit":0,"id":"REQ-1","mismatch":false,"observed":{"Closed time":"Unavailable","First request":"Confirmed","Repeat request":"Already booked"},"protocol":4,"results":[{"exit":0,"path":"probe.py","stderr":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","stdout":"2ab1048bfc7d8d0d720aa7a782a890bc0aeddd3a2448feaaf41a169fe1c0dc89"}]}
