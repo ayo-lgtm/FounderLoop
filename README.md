@@ -11,3 +11,9 @@ Keep this kit outside the application. From the kit run `python3 install.py "/pa
 
 ## Before sharing
 Publish only the untouched distribution. Project histories can include sensitive information. No cloud account is required. The optional graph integration needs separate setup. [Example evidence](Example/SESSION-HANDOFF.md) · [License](LICENSE)
+
+## Try the kit
+Open [the handbook](Handbook.html) locally after extracting the ZIP. The [first-use study](FOUNDER-TEST.md) is a facilitator guide. For a personal project, use the installer to copy only the blank framework. The GitHub template copies the entire distribution, including its fictional example. Keep your own application in a separate folder.
+
+## Verification
+Run `python make_example.py` in a clean kit to recreate the sample history. The optional graph job uses only synthetic files on an ephemeral Linux runner. It is restricted to this upstream repository. No one needs a cloud subscription to run the local starter. The optional interface test requires Playwright and Chromium.

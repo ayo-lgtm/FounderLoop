@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory() as tmp:
  sp.run([sys.executable,'install.py',str(d)],check=True)
  for n in ['index.html','booking.py','probe.py']:shutil.copy(root/'Example'/n,d/n)
  def loop(*args,note=None,ok=True):
-    t=sp.run([sys.executable,'-I','.product-framework/loop.py',*args],input=json.dumps(note),text=True,cwd=d,capture_output=True)
+    t=sp.run([sys.executable,'-I','.product-framework/loop.py',*args],input=json.dumps(note),encoding='utf-8',cwd=d,capture_output=True)
     assert (t.returncode==0)==ok,t.stderr
  k=d/'product-knowledge'
  cases={'First request':'Confirmed','Repeat request':'Already booked','Closed time':'Unavailable'}

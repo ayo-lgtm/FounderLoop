@@ -359,6 +359,8 @@ def tick(cmd,args):
 def main():
     global local,anchor,sig
     sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+    sys.stdin.reconfigure(encoding='utf-8-sig')
     need(P(git('rev-parse','--show-toplevel').strip()).resolve()==P.cwd(),'Run at Git root')
     local=P(git('rev-parse','--absolute-git-dir').strip())/'founder-loop'
     local.mkdir(exist_ok=True)

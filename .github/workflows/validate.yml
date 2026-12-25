@@ -48,11 +48,13 @@ jobs:
           spannercg setup --backend omni
           mkdir "$RUNNER_TEMP/fern"
           cp Example/*.py "$RUNNER_TEMP/fern"
+          printf "\nfrom booking import reserve\ndef test_reservation():\n    return reserve('10 AM', set())\n" > "$RUNNER_TEMP/fern/probe.py"
           cd "$RUNNER_TEMP/fern"
           git init -q
           git remote add origin https://github.com/ayo-lgtm/fern.git
           git add .
           git -c user.name=Test -c user.email=test@example.invalid commit -qm sample
+          export SPANNERCG_REGISTRY_REPO_ID=ayo-lgtm/fern
           spannercg index --store-source
           export FOUNDER_SPANNERCG=ayo-lgtm/fern
           python3 "$GITHUB_WORKSPACE/Template/.product-framework/loop.py" spanner ayo-lgtm/fern callers reserve | tee report.txt
