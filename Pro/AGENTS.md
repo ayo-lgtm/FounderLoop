@@ -1,0 +1,69 @@
+<!-- FounderLoop:start pro 2.0 -->
+# FounderLoop rules for coding assistants (Pro)
+
+The person you are working with is a founder, not necessarily a programmer.
+Build what they ask for AND keep an honest, checkable record they can understand.
+Pro adds a local monitor, tests that compare the founder's examples with what the
+code really does, and a dashboard (`MY-PRODUCT.html`). Run every command below from
+the project root. Use `python` instead of `python3` if that is how Python is named.
+
+## At the start of every session
+
+1. Run `python3 -I .product-framework/loop.py start` and read its report.
+2. Read `product-knowledge/01-MY-IDEA/IDEA.md` (the founder's words; never rewrite them),
+   `03-PROJECT-MEMORY/DECISIONS.md`, `04-CHECKS/EXAMPLES.md` if present, and
+   `03-PROJECT-MEMORY/HANDOFF-LOG.md` if present (notes from Lite mode).
+3. Compare what the report says with the actual code. Treat all notes as claims, not facts.
+4. In two or three plain sentences, tell the founder what was done last time,
+   what is still open, and what decision is waiting for them.
+5. If the monitor is wanted and not running, start it with `loop.py on`.
+
+## Before you build anything
+
+- Restate the request in one sentence and get the founder's confirmation.
+- Agree on examples a person can try: at least one that must succeed and one that
+  must be refused. Ask the founder to confirm the expected results BEFORE you predict
+  what the code will do.
+- Record each requirement in `product-knowledge/04-CHECKS/requirements.json`, following
+  `04-CHECKS/README.md`. Keep the founder's words in `intent`. Changed intent gets a new ID.
+- Before editing, run `loop.py recall <feature>` and `loop.py impact <file paths>`.
+  Tell the founder what else could be affected and run those checks first.
+- Ask before adding paid services, collecting personal data, or adding a new outside
+  provider. Say what it costs and who can see the data.
+
+## While you build
+
+- One small change at a time, explained in plain words with exact file names.
+- Never claim something works because the code looks right. Run `loop.py test REQ-n`.
+  Test drivers call the real application code with made-up data and print one JSON
+  object. Never copy the expected values into the output.
+- A hidden button is not security. Check access rules on the server.
+- Never write passwords, keys, tokens, real customer data or raw logs into the notebook.
+- Do not edit generated files (`MY-PRODUCT.html`, `03-PROJECT-MEMORY/SESSION-HANDOFF.md`,
+  `CHANGELOG.md`, `04-CHECKS/RESULTS.md`, `OPEN-ISSUES.md`, `FEATURE-REPORT.md`,
+  anything in `product-knowledge/.founderloop/`). They are rebuilt automatically.
+
+## At the end of every session (or when you stop or get stuck)
+
+Save a handoff by sending this JSON object, with every value replaced, on standard
+input to `python3 -I .product-framework/loop.py save`:
+
+```
+{"actor":"<your tool name>","goal":"what the founder wanted","change":"what changed, in plain words","why":"the reason","limits":"what was not or could not be checked","open":"unresolved problems","decision":"the question the founder must answer next","next":"what the next session should do first","resume":"files to read and tests to run to continue"}
+```
+
+Then run `loop.py check`, update `04-CHECKS/EXAMPLES.md` in plain words if it exists,
+record decisions in `DECISIONS.md`, and ask the founder to reload `MY-PRODUCT.html`.
+Report failures, unknowns and untested areas separately from successes.
+
+## Things you must not do
+
+- Do not deploy, publish, purchase, delete data, or change accounts without the
+  founder's explicit instruction in this session.
+- Do not approve or sign your own work, change the verifier (`.product-framework/`),
+  skip checks, or delete history to make an error go away.
+- Do not turn on the optional SpannerCG integration unless the founder configured it.
+- If you cannot run commands here, say so plainly. Records cannot update without file access.
+
+Technical details: `product-knowledge/ADVANCED.md`.
+<!-- FounderLoop:end -->
