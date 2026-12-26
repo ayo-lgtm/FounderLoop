@@ -31,6 +31,14 @@ for p in files:
     if p.is_symlink() or q.exists() or q.is_symlink() or q.resolve()!=q:stop(f'Conflict at {q}. No changes made. Merge instructions manually on a separate branch.')
 print('Planned new files:',len(files))
 if args.dry_run:sys.exit()
+if not new:
+    index = sp.run(['git', '-C', str(dst), 'ls-files', '--stage', '-z'], capture_output=True)
+    if index.returncode:
+        stop('Cannot inspect the Git index.')
+    if index.stdout:
+        scan = sp.run([sys.executable, '-I', str(src/'.product-framework/security.py')], cwd=dst)
+        if scan.returncode:
+            stop('Review the credential check in Template folder 08. No files copied.')
 dst.mkdir(parents=True,exist_ok=True)
 if new:sp.run(['git','init','-q',str(dst)],check=True)
 for p in files:

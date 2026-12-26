@@ -17,3 +17,6 @@ Open [the handbook](Handbook.html) locally after extracting the ZIP. The [first-
 
 ## Verification
 Run `python make_example.py` in a clean kit to recreate the sample history. The optional graph job uses only synthetic files on an ephemeral Linux runner. It is restricted to this upstream repository. No one needs a cloud subscription to run the local starter. The optional interface test requires Playwright and Chromium.
+
+## Before sharing a project
+New installations include a local credential check and a GitHub Actions workflow for pushes and pull requests. Setup checks existing indexed files before copying. Empty projects get their first check after staging. Review the workflow before committing it. GitHub runner usage may count toward your account allowance. See [what the check covers and how to respond](Template/product-knowledge/08-SECURITY-AND-COMPLIANCE/SECURITY.md).

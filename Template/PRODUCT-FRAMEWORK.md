@@ -76,3 +76,6 @@ Use Spanner Omni locally or an independently approved cloud instance. Review ind
     python3 -I .product-framework/loop.py spanner demo/app affected src/booking.ts
 
 These read-only queries pass through the installed spannercg CLI. Review their output with the local graph and record differences in a handoff. Unset the variable to disable. External results never certify a feature. Run .product-framework/graph_test.py with Python for a simulated CLI check. A real backend must be tested separately.
+
+## Credential review
+After staging and before requesting independent review, run `python3 -I .product-framework/security.py` from the project root. Follow [folder 08](product-knowledge/08-SECURITY-AND-COMPLIANCE/SECURITY.md). Reviewers should repeat the check with a trusted copy outside the checkout. The signed verifier is unchanged.
