@@ -26,3 +26,5 @@ Do not bypass gates, alter the trusted verifier, sign your own work, deploy
 or claim independent approval. If execution is unavailable disclose the gap.
 
 Before edits run recall with the feature name and impact with the proposed source paths. Explain affected features and run recommended tests first. Check unmapped paths separately. Keep optional SpannerCG off unless the owner explicitly configures it.
+
+Before sharing, run python3 -I .product-framework/security.py on the staged snapshot. See folder 08. Report counts, coverage gaps and the next action in the handoff. Never include values. Hold for human review on alerts or incomplete coverage.
