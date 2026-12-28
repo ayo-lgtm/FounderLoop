@@ -48,7 +48,7 @@ def main():
         fine.append('The change comes with a handoff note.')
 
     if code and LOG in paths:
-        added = [l[1:] for l in git('diff', base, 'HEAD', '--', LOG).stdout.splitlines() if l.startswith('+') and not l.startswith('+++')]
+        added = [l[1:] for l in git('diff', '--ignore-cr-at-eol', base, 'HEAD', '--', LOG).stdout.splitlines() if l.startswith('+') and not l.startswith('+++')]
         said = {m.lstrip('./') for l in added for m in re.findall(r'`([^`\s]+)`', l) if '/' in m or '.' in m}
         real = {p for p in code if not re.search(r'(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock|uv\.lock)$', p)}
         every = set(paths)
@@ -78,7 +78,7 @@ def main():
 
     mine = [p for s, p in changed if p in FOUNDER and s != 'A']
     for p in mine:
-        removed = [l[1:].strip() for l in git('diff', base, 'HEAD', '--', p).stdout.splitlines() if l.startswith('-') and not l.startswith('---') and l[1:].strip()]
+        removed = [l[1:].strip() for l in git('diff', '--ignore-cr-at-eol', base, 'HEAD', '--', p).stdout.splitlines() if l.startswith('-') and not l.startswith('---') and l[1:].strip()]
         if removed:
             check.append(f'{len(removed)} line(s) of your own notes in {p} were removed or reworded. If you did not do that, ask for them back.')
 

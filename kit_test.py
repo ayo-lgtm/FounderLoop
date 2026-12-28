@@ -128,12 +128,12 @@ with tempfile.TemporaryDirectory() as tmp:
     props = g / 'product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md'
     blank = '| | | | | | | |'
     (g / 'app.py').write_text('print("hello")\n', encoding='utf-8')
-    log.write_text(log.read_text(encoding='utf-8').replace('### Not started yet', '### 2026-01-02 · Test\nGoal: greet\nWhere:\n- `app.py` line 1: says hello\n- `billing.py`: charges cards\n\n### Not started yet'), encoding='utf-8')
+    log.write_text(log.read_text(encoding='utf-8').replace('### Not started yet', '### 2026-01-02 · Test\nGoal: greet\nWhere:\n- `app.py` line 1: says hello\n- `billing.py`: charges cards\n\n### Not started yet'), encoding='utf-8', newline='\r\n')  # Windows line endings must not count as changes
     props.write_text(props.read_text(encoding='utf-8').replace(blank, '| P-1 | Add a cache | Faster | Low | Review | proposed | |'), encoding='utf-8')
     commit(g, 'handoff names a file that did not change')
     assert 'says `billing.py` was changed, but that file did not change' in plan(False)
     git(g, 'reset', '-q', '--soft', 'HEAD~1')
-    log.write_text(log.read_text(encoding='utf-8').replace('- `billing.py`: charges cards\n', ''), encoding='utf-8')
+    log.write_text(log.read_text(encoding='utf-8').replace('- `billing.py`: charges cards\n', ''), encoding='utf-8', newline='\r\n')
     (g / 'secret.py').write_text('x = 1\n', encoding='utf-8')
     commit(g, 'a changed file is not mentioned')
     assert 'do not mention them' not in plan(False) and 'does not mention them: `secret.py`' in plan(False)
