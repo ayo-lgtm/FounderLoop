@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     if os.environ.get('CHROMIUM_PATH'):
         options['executable_path'] = os.environ['CHROMIUM_PATH']
     browser = pw.chromium.launch(**options)
-    for width in (375, 1366):
+    for width in (320, 375, 1366):
         ctx = browser.new_context(viewport={'width': width, 'height': 800})
         ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
         p = ctx.new_page()
