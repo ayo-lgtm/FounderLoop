@@ -9,6 +9,22 @@ from playwright.sync_api import sync_playwright
 ROOT = P(__file__).resolve().parent
 url = lambda name: (ROOT / name).as_uri()
 
+import functools, http.server, json, threading
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT / 'Lite')))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+seed = {p.relative_to(ROOT / 'Lite').as_posix(): p.read_text(encoding='utf8') for p in (ROOT / 'Lite/product-knowledge').rglob('*.md')}
+# The folder picker cannot be automated, so the page is given a private browser folder holding a blank notebook.
+STUB='''async()=>{const root=await navigator.storage.getDirectory();for await(const k of root.keys())await root.removeEntry(k,{recursive:true});
+const proj=await root.getDirectoryHandle('my-app',{create:true});
+for(const [path,text] of Object.entries(SEED)){let d=proj;const parts=path.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x,{create:true});const w=await(await d.getFileHandle(parts.at(-1),{create:true})).createWritable();await w.write(text);await w.close()}
+window.showDirectoryPicker=async()=>proj;window.__read=async path=>{let d=proj;const parts=path.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);return (await(await d.getFileHandle(parts.at(-1))).getFile()).text()};
+window.__write=async(path,text)=>{let d=proj;const parts=path.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);const w=await(await d.getFileHandle(parts.at(-1))).createWritable();await w.write(text);await w.close()}}'''.replace('SEED',json.dumps(seed))
+
 with sync_playwright() as pw:
     options = {'args': ['--no-sandbox']}
     if os.environ.get('CHROMIUM_PATH'):
@@ -74,6 +90,41 @@ with sync_playwright() as pw:
         p.wait_for_function("document.getElementById('what').value === 'A booking page for a yoga studio'", timeout=5000)
         assert p.locator('#handoffs .entry').count() == 2
         fits()
+
+        # Project notebook page: fill in the idea, approve a proposal, refuse to overwrite the AI's edits.
+        p.goto(f'http://127.0.0.1:{srv.server_port}/MY-NOTEBOOK.html'); p.evaluate('('+STUB+')()')
+        p.locator('#connect').click()
+        p.get_by_role('heading',name='Your next step: 1 · My idea').wait_for()
+        fits()
+        p.get_by_role('button',name='Fill this in now').click()
+        p.get_by_label('What am I building?').fill('A booking page\n# not a heading')
+        p.get_by_label('Who is it for?').fill('My clients'); p.get_by_label('Who is it for?').blur()
+        p.evaluate('queue')
+        idea=p.evaluate("__read('product-knowledge/01-MY-IDEA/IDEA.md')")
+        assert '## What am I building?\n> Example' in idea and 'A booking page\n\\# not a heading\n' in idea and 'My clients' in idea and idea.count('## ')==10, idea
+        fits()
+        # proposals: AI adds one on disk, founder approves
+        prop='product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md'
+        t=p.evaluate(f"__read('{prop}')").replace('| | | | | | | |','| P-1 | Add rate limiting | Stops abuse \\| spam | Low | Security review | proposed | |')
+        p.evaluate("([a,b])=>__write(a,b)",[prop,t]); p.locator('#refresh').click(); p.evaluate('queue')
+        p.get_by_role('button',name='Waiting for me (1)').click()
+        assert p.get_by_label('P-1 · Why it helps').input_value()=='Stops abuse | spam'
+        p.get_by_role('button',name='Approve P-1').click()
+        p.get_by_role('button',name='Undo my decision on P-1').wait_for(); p.evaluate('queue')
+        now=p.evaluate(f"__read('{prop}')")
+        assert '| approved | 20' in now and 'by the founder' in now and 'Stops abuse \\| spam' in now and 'Last review: never' in now, now
+        # conflict: file changes on disk while page holds old copy
+        p.evaluate("([a,b])=>__write(a,b)",[prop,now.replace('Add rate limiting','Add limits')])
+        p.get_by_role('button',name='Undo my decision on P-1').click()
+        p.evaluate('queue'); assert 'changed by someone else' in p.locator('#status').inner_text()
+        assert 'approved' in p.evaluate(f"__read('{prop}')")
+        # requests table: add row, script text is inert
+        p.get_by_role('button',name='My journey').click(); p.get_by_role('button',name='2 My requests and bugs').click()
+        p.get_by_role('button',name='+ Add one').click(); p.evaluate('queue')
+        p.get_by_label('What I want, in my words').fill('<img src=x onerror=alert(1)> booking form'); p.get_by_label('What I want, in my words').blur()
+        p.evaluate('queue')
+        assert p.locator('#view img').count()==0 and 'booking form |' in p.evaluate("__read('product-knowledge/01-MY-IDEA/REQUESTS.md')")
+        p.get_by_role('button',name='What happened').click(); p.get_by_role('button',name='Map').click(); fits()
 
         # Example app and its dashboard.
         p.goto(url('START-HERE.html'))

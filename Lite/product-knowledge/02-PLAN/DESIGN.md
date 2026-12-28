@@ -1,6 +1,8 @@
 # Design
 
-How the app looks and behaves, so every screen feels consistent.
+> 🤖 **Your AI fills this in.** How the screens look and behave. You say yes or no before it is built.
+
+Status: not started
 
 - **Look and feel** (from `01-MY-IDEA`):
 - **Colors and fonts:**

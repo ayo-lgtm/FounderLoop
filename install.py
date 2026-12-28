@@ -2,6 +2,7 @@
 
     python3 install.py PROJECT            # Lite: notebook and assistant rules only
     python3 install.py --pro PROJECT      # Pro: adds the monitor, checks and dashboard
+    python3 install.py --github ...       # also add the GitHub plan check and weekly reminder
     python3 install.py --dry-run ...      # show the plan, change nothing
 
 Lite needs no monitor. Pro needs Git and Python 3.10+.
@@ -31,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description='Install FounderLoop into a project folder.')
     parser.add_argument('project', type=P)
     parser.add_argument('--pro', action='store_true', help='also install the monitor, checks and dashboard')
+    parser.add_argument('--github', action='store_true', help='also add the GitHub plan check and weekly improvement reminder')
     parser.add_argument('--dry-run', action='store_true', help='show what would happen without changing anything')
     args = parser.parse_args()
     base = P(__file__).resolve().parent
@@ -48,6 +50,8 @@ def main():
     if (base / 'Pro/product-knowledge/.founderloop/events.jsonl').stat().st_size:
         stop('This kit has been used. Download a fresh, blank copy.')
     source = {**lite, **pro} if args.pro else dict(lite)
+    if args.github:
+        source.update(files_in(base / 'GitHub'))
 
     def git(*a):
         return sp.run(['git', '-C', str(dst), *a], capture_output=True, text=True)
@@ -62,10 +66,14 @@ def main():
         status = git('status', '--porcelain')
         if status.returncode or status.stdout.strip():
             stop('Save (commit) or set aside your pending changes first, so this install can be reviewed on its own.')
-    if (dst / '.product-framework/loop.py').exists():
+    hub_only = args.github and (dst / 'product-knowledge').is_dir() and not (dst / '.github/workflows/founderloop.yml').exists() \
+        and (not args.pro or (dst / '.product-framework/loop.py').exists())
+    if hub_only:
+        source = files_in(base / 'GitHub')  # add the GitHub check to a project that already has FounderLoop
+    elif (dst / '.product-framework/loop.py').exists():
         stop('FounderLoop Pro is already installed here. To update it, see product-knowledge/ADVANCED.md.')
     agents = (dst / 'AGENTS.md').read_text(encoding='utf-8') if (dst / 'AGENTS.md').is_file() else ''
-    upgrading = 'FounderLoop:start lite' in agents
+    upgrading = 'FounderLoop:start lite' in agents and not hub_only
     if upgrading and not args.pro:
         stop('FounderLoop Lite is already installed here. Use --pro to upgrade.')
     new_repo = has_git and not (dst / '.git').exists()
@@ -104,7 +112,7 @@ def main():
         else:
             stop(f'{rel} already exists and differs. Merge it by hand on a separate branch.')
 
-    edition = 'Pro' if args.pro else 'Lite'
+    edition = 'GitHub check' if hub_only else 'Pro' if args.pro else 'Lite'
     print(f'FounderLoop {edition} → {dst}')
     created = 0
     for action, rel, _ in plan:
@@ -124,12 +132,17 @@ def main():
         q.parent.mkdir(parents=True, exist_ok=True)
         with q.open('xb' if action == 'create' else 'wb') as f:
             f.write(data)
-    if args.pro:
+    if args.pro and not hub_only:
         for action in ('sync', 'check'):
             sp.run([sys.executable, '-I', '.product-framework/loop.py', action], cwd=dst, check=True)
     print(f'\nInstalled FounderLoop {edition}. Nothing was committed; review the changes with Git before saving them.')
+    if args.github:
+        print('GitHub: the plan check runs on pull requests once these files are on your main branch.')
+        print('  Saving them needs permission to change GitHub workflows. If a push is refused, add them on github.com.')
+    if hub_only:
+        return
     print('Next steps:')
-    print('  1. Write your idea in', dst / 'product-knowledge/01-MY-IDEA/IDEA.md')
+    print('  1. Open', dst / 'MY-NOTEBOOK.html', 'in Chrome or Edge, choose this folder, and fill in step 1.')
     print('  2. Tell your coding assistant: "Read AGENTS.md and tell me where we are."')
     if args.pro:
         print('  3. Open', dst / 'MY-PRODUCT.html', 'in a browser after each session.')

@@ -1,7 +1,7 @@
 # Handoff log
 
-Your assistant adds an entry at the top at the end of every session, using the format
-in `AGENTS.md`. Read "Decision needed" and "Open problems" first.
+> 🤖 **Your AI fills this in.** It adds an entry at the top when each session ends, in the format given in `AGENTS.md`.
+> Read "Decision needed" and "Open problems" first.
 
 <!-- Newest entry goes directly below this line. -->
 

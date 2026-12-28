@@ -153,6 +153,22 @@ These read-only queries go through the installed `spannercg` CLI. Compare with t
 and record differences in a handoff. External results never certify a feature. Unset the
 variable to disable. `graph_test.py` runs a simulated CLI check.
 
+## Notebook page, code map and GitHub check
+
+- `MY-NOTEBOOK.html` edits the notebook files in place through the browser's File System
+  Access API (Chrome and Edge on desktop). It makes no network requests.
+- `03-PROJECT-MEMORY/CODE-MAP.md` is generated on every sync from the import graph and
+  `requirements.json`: each feature's code, tests and dependencies, and each file's users.
+- Changes to `REQUESTS.md`, `FEEDBACK.md` and `PROPOSALS.md` do not expire test results, so a
+  founder's approval does not force a retest. Any other notebook change still does.
+- `install.py --github` adds `.github/workflows/founderloop.yml` and
+  `.github/founderloop/plan_check.py`. On a pull request the check fails when code changed
+  without a handoff note, when a proposal is marked done without having been approved, or
+  when the FounderLoop rules were removed. It warns about newly approved proposals, removed
+  founder notes and untried examples. The script is read from the default branch, so a pull
+  request cannot weaken its own check. It reads notes and file names, not behaviour, and
+  it cannot tell who typed an approval. For that, use the signed review above.
+
 ## Upgrading
 
 **Lite to Pro:** run `python3 install.py --pro /path/to/project` on a clean working tree. Your

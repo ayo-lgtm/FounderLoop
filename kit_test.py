@@ -108,9 +108,52 @@ with tempfile.TemporaryDirectory() as tmp:
     install(inside, ok=False)
     print('PASS dirty tree, conflicting file, edited rules and nested folder are refused')
 
-# 5. Documents: no stale references to the 1.0 layout outside the upgrade guide.
+    # 5. GitHub plan check: added on request, and catches a change that drifts from the notebook.
+    g = tmp / 'hub'
+    install(g, '--github')
+    assert (g / '.github/workflows/founderloop.yml').exists() and tree(g) - lite_files == {'.github/workflows/founderloop.yml', '.github/founderloop/plan_check.py'}
+    commit(g, 'notebook')
+    h = tmp / 'later'
+    install(h)
+    commit(h, 'lite')
+    out = install(h, '--github', '--dry-run')
+    assert 'will create 2 files' in out
+    install(h, '--github')
+    assert (h / '.github/founderloop/plan_check.py').exists() and 'FounderLoop:start lite' in (h / 'AGENTS.md').read_text(encoding='utf-8')
+    plan = lambda ok: run(sys.executable, '.github/founderloop/plan_check.py', 'HEAD~1', cwd=g, ok=ok)
+    (g / 'app.py').write_text('print("hi")\n', encoding='utf-8')
+    commit(g, 'code only')
+    assert 'no handoff note' in plan(False)
+    log = g / 'product-knowledge/03-PROJECT-MEMORY/HANDOFF-LOG.md'
+    props = g / 'product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md'
+    blank = '| | | | | | | |'
+    (g / 'app.py').write_text('print("hello")\n', encoding='utf-8')
+    log.write_text(log.read_text(encoding='utf-8').replace('### Not started yet', '### 2026-01-02 · Test\nGoal: greet\n\n### Not started yet'), encoding='utf-8')
+    props.write_text(props.read_text(encoding='utf-8').replace(blank, '| P-1 | Add a cache | Faster | Low | Review | proposed | |'), encoding='utf-8')
+    commit(g, 'code with handoff and a proposal')
+    assert 'Nothing blocks this change' in plan(True)
+    (g / 'app.py').write_text('print("cached")\n', encoding='utf-8')
+    log.write_text(log.read_text(encoding='utf-8').replace('Goal: greet', 'Goal: greet, then cache'), encoding='utf-8')
+    props.write_text(props.read_text(encoding='utf-8').replace('| proposed |', '| done |'), encoding='utf-8')
+    commit(g, 'built without approval')
+    assert 'P-1 is marked done, but you never approved it' in plan(False)
+    props.write_text(props.read_text(encoding='utf-8').replace('| done |', '| approved | 2026-01-03 by the founder'), encoding='utf-8')
+    agents = g / 'AGENTS.md'
+    agents.write_text('# no rules\n', encoding='utf-8')
+    commit(g, 'approved, rules removed')
+    out = plan(False)
+    assert 'rules were removed' in out and 'Make sure that was you' in out
+    print('PASS GitHub check installs on request and flags missing handoff, unapproved work and removed rules')
+
+    # 6. Pro writes the code map, and a founder's approval does not expire test results.
+    codemap = (b / 'product-knowledge/03-PROJECT-MEMORY/CODE-MAP.md').read_text(encoding='utf-8')
+    assert '- app.py' in codemap and 'Used by:' in codemap
+    assert (b / 'MY-NOTEBOOK.html').exists()
+    print('PASS Pro builds the code map next to the notebook page')
+
+# 7. Documents: no stale references to the 1.0 layout outside the upgrade guide.
 stale = re.compile(r'folder (0[2-9]|1\d|20)\b|1[2-9]-[A-Z]|START-HERE\.txt|PRODUCT-FRAMEWORK\.md|0[2-9]-MY-IDEAS|07-PROJECT-MEMORY')
-docs = [p for p in [*KIT.glob('*.html'), *KIT.glob('*.md'), *(KIT / 'Lite').rglob('*'), *(KIT / 'Pro').rglob('*')]
+docs = [p for p in [*KIT.glob('*.html'), *KIT.glob('*.md'), *(KIT / 'Lite').rglob('*'), *(KIT / 'Pro').rglob('*'), *(KIT / 'GitHub').rglob('*')]
         if p.is_file() and p.suffix in ('.md', '.html', '.mdc', '.txt') and p.name != 'ADVANCED.md' and 'Example' not in p.parts]
 problems = [f'{p.relative_to(KIT)}: {m.group(0)}' for p in docs for m in [stale.search(p.read_text(encoding='utf-8'))] if m]
 assert not problems, problems

@@ -1,7 +1,9 @@
 # Product plan (PRD)
 
-Your assistant writes this from `01-MY-IDEA` and asks you to approve it before building.
-Keep it short enough to read in five minutes. Mark anything guessed as **assumption**.
+> 🤖 **Your AI fills this in.** It writes this from your idea and asks you to approve it before building.
+> It should be short enough to read in five minutes. Anything guessed is marked **assumption**.
+
+Status: not started
 
 - **Problem and who has it:**
 - **The main journey** (the steps a user takes to get value):

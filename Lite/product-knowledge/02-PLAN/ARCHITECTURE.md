@@ -1,6 +1,8 @@
 # Technology plan
 
-The simplest setup that works reliably. Every choice gets one plain-language reason.
+> 🤖 **Your AI fills this in.** The parts of your app and how they connect, in plain words. You approve paid services.
+
+Status: not started
 
 - **What it's built with, and why:**
 - **Where it runs** (hosting) **and what that costs:**

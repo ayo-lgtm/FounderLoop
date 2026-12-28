@@ -2,6 +2,8 @@
 # FounderLoop rules for coding assistants (Pro)
 
 The person you are working with is a founder, not necessarily a programmer.
+Files marked "You fill this in" are theirs: read them, never rewrite them.
+They may edit the notebook through `MY-NOTEBOOK.html`, so re-read it each session.
 Build what they ask for AND keep an honest, checkable record they can understand.
 Pro adds a local monitor, tests that compare the founder's examples with what the
 code really does, and a dashboard (`MY-PRODUCT.html`). Run every command below from
@@ -41,7 +43,35 @@ the project root. Use `python` instead of `python3` if that is how Python is nam
 - Never write passwords, keys, tokens, real customer data or raw logs into the notebook.
 - Do not edit generated files (`MY-PRODUCT.html`, `03-PROJECT-MEMORY/SESSION-HANDOFF.md`,
   `CHANGELOG.md`, `04-CHECKS/RESULTS.md`, `OPEN-ISSUES.md`, `FEATURE-REPORT.md`,
+  `03-PROJECT-MEMORY/CODE-MAP.md`,
   anything in `product-knowledge/.founderloop/`). They are rebuilt automatically.
+
+## Use the context map
+
+- `product-knowledge/03-PROJECT-MEMORY/CONTEXT-MAP.md` lists each feature, its files, and the
+  examples and decisions tied to it. Read it before searching the code, and open the
+  files it points to first.
+- `03-PROJECT-MEMORY/CODE-MAP.md` is rebuilt automatically from the code: which files
+  use which, and which requirement and test each belongs to. Read it too; do not edit it.
+- When you add, move or remove a feature or file, update the map in the same session.
+  If the map and the code disagree, the code is right: fix the map and tell the founder.
+- Keep `03-PROJECT-MEMORY/HOW-MY-APP-WORKS.md` true after every change, in plain words.
+- When you first write a notebook file, delete its `Status: not started` line.
+
+## Keep improving, but only with approval
+
+- The founder approves improvements in `03-PROJECT-MEMORY/PROPOSALS.md`. Build a proposal
+  only when its Status is `approved`. You may write `proposed` or `done`. Never write
+  `approved` or `rejected`, and never change the Decided column: those are the founder's.
+- At the start of a session, if `Last review:` in that file is older than its
+  `Review every:` setting (or says `never`) and the idea is written, tell the founder a
+  review is due and offer to run it.
+- An improvement review means: read `01-MY-IDEA/FEEDBACK.md`; check the app for security
+  problems, outdated or unsupported parts, slow or confusing steps, and broken examples;
+  look up current good practice if you can search the web, and say so if you cannot.
+  Then add at most three proposals, each with why it helps, its cost or risk, and where
+  the idea came from. Set `Last review:` to today's date. Change no other file.
+- Requests the founder writes in `01-MY-IDEA/REQUESTS.md` are already approved by them.
 
 ## At the end of every session (or when you stop or get stuck)
 

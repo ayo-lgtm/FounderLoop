@@ -1,0 +1,198 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FounderLoop · My notebook</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#143e35;font:17px/1.55 system-ui;overflow-wrap:anywhere}
+header{background:#103d36;color:#fff;padding:18px 6%;font-size:21px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+header span{font-size:15px;color:#cefbd7}main{max-width:980px;margin:26px auto;padding:0 5%}
+h1{font:normal clamp(32px,5vw,52px)/1.08 Georgia;margin:10px 0}h2{margin:0 0 6px;font-size:21px}h3{margin:14px 0 4px;font-size:17px}
+section,.card{background:#fff;border:1px solid #d9dfd5;border-radius:16px;padding:20px;margin:14px 0}
+label{display:block;font-weight:600;margin:14px 0 2px}.hint{color:#47685d;font-size:15px;margin:0 0 4px}
+input,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #819786;border-radius:10px;background:#fbfcf9;color:inherit}textarea{min-height:76px}
+button{font:inherit;background:#105348;color:#fff;border:0;border-radius:24px;padding:9px 17px;margin:6px 6px 0 0;cursor:pointer}
+button.quiet{background:#fff;color:#105348;border:1px solid #738e83}button.no{background:#8a3b12}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin:14px 0}nav button{margin:0}nav button[aria-pressed=false]{background:#fff;color:#105348;border:1px solid #738e83}
+.stage{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;color:inherit;border:1px solid #d9dfd5;border-radius:14px;padding:14px 16px;margin:8px 0}
+.stage b{font-size:18px}.num{font:26px Georgia;width:34px}.chip{font-size:14px;font-weight:700;border-radius:20px;padding:3px 11px;white-space:nowrap}
+.you{background:#ffe9c9;color:#6d3a05}.ai{background:#dff0dc;color:#14503f}.both{background:#e2e6f6;color:#27336b}.todo{background:#fde3d6;color:#8a3b12}.ok{background:#dff0dc;color:#14503f}
+.next{border-left:6px solid #ad581b}.row{border-top:1px solid #e3e8df;padding:8px 0 12px;margin-top:8px}.row label{font-size:14px;margin:8px 0 2px}
+pre{white-space:pre-wrap;font:inherit;margin:0}.prompt{background:#eef5ec;border:1px solid #9fb8a4;border-radius:10px;padding:10px 12px;margin:8px 0}
+#status{min-height:1.5em;font-weight:600;color:#ad581b;position:sticky;top:0;background:#f6f5ef;padding:4px 0;z-index:1}
+footer{margin:30px 0;color:#47685d;font-size:15px}[hidden]{display:none!important}
+@media(max-width:640px){.stage{grid-template-columns:auto 1fr}.stage .chip{grid-column:2}}
+</style>
+<header><div>◉ <b>FounderLoop</b> My notebook</div><span id="where">Not connected</span></header>
+<main>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="welcome">
+<h1>Your product, in one page</h1>
+<p>This page reads and writes the notebook folder inside your project. What you type here is saved into the same files your AI coding assistant reads, on your own computer. Nothing is uploaded and nobody else can see it.</p>
+<section><h2>Open your project</h2>
+<p id="how">Press the button and choose your project folder: the one that contains <b>product-knowledge</b>.</p>
+<button id="connect">Choose my project folder</button><button id="reconnect" class="quiet" hidden>Reopen my last project</button>
+<p id="unsupported" class="hint" hidden>This browser cannot edit files on your computer. Open this page in Chrome or Edge on a laptop or desktop. Without it you can still open the files in <b>product-knowledge</b> and type in the ones marked “✍️ You fill this in”.</p>
+</section></div>
+
+<div id="app" hidden>
+<nav aria-label="Sections"><button data-view="journey" aria-pressed="true">My journey</button><button data-view="decide" aria-pressed="false">Waiting for me <span id="count"></span></button><button data-view="happened" aria-pressed="false">What happened</button><button data-view="map" aria-pressed="false">Map</button><button id="refresh" class="quiet">Refresh</button></nav>
+<div id="view"></div>
+</div>
+<footer>Made with FounderLoop by Ayomikun Samson Olabisi · Your notebook stays on your computer. Keep it private.</footer>
+</main>
+<script>
+'use strict';
+const K='product-knowledge/', TODAY=new Date().toISOString().slice(0,10);
+// The journey from idea to a product that keeps improving. who: you, ai or both.
+const STAGES=[
+ {t:'My idea',who:'you',what:'What you want to build, who it is for, and what it must never do.',files:[{p:'01-MY-IDEA/IDEA.md',kind:'form'}]},
+ {t:'My requests and bugs',who:'you',what:'Each thing you want built, changed or fixed.',files:[{p:'01-MY-IDEA/REQUESTS.md',kind:'table',top:true}]},
+ {t:'Product plan',who:'ai',what:'Your AI turns your idea into a short plan. You approve it before anything is built.',ask:'Read AGENTS.md. Then write product-knowledge/02-PLAN/PRD.md from my idea, keep it short, mark every guess as an assumption, and ask me to approve it before you build anything.',files:[{p:'02-PLAN/PRD.md',kind:'text'}]},
+ {t:'Design',who:'ai',what:'How the screens look and behave.',ask:'Read AGENTS.md. Then write product-knowledge/02-PLAN/DESIGN.md from my idea and the approved plan, and explain it to me in plain words before building.',files:[{p:'02-PLAN/DESIGN.md',kind:'text'}]},
+ {t:'Technology and data',who:'ai',what:'The parts of the app, what it stores, and the services it pays for.',ask:'Read AGENTS.md. Then write ARCHITECTURE.md, DATABASE.md and API.md in product-knowledge/02-PLAN, one at a time. Explain each choice simply, tell me what it costs, and ask before adding any paid service.',files:[{p:'02-PLAN/ARCHITECTURE.md',kind:'text'},{p:'02-PLAN/DATABASE.md',kind:'text'},{p:'02-PLAN/API.md',kind:'text'}]},
+ {t:'Examples that must work, and must fail',who:'both',what:'Things a person can try, with the result you expect. This is how you check the AI did what you asked.',files:[{p:'04-CHECKS/EXAMPLES.md',kind:'table',id:'EX-'}]},
+ {t:'Build, one change at a time',who:'ai',what:'Your AI builds, then writes down what it changed and what it did not test.',ask:'Read AGENTS.md and tell me where we are. Then build the next request in product-knowledge/01-MY-IDEA/REQUESTS.md as one small change, try my examples, and write the handoff entry.',files:[{p:'03-PROJECT-MEMORY/HANDOFF-LOG.md',kind:'text'}]},
+ {t:'Understand my app',who:'ai',what:'A plain-language tour of what was built and where everything is.',ask:'Read AGENTS.md. Then update product-knowledge/03-PROJECT-MEMORY/HOW-MY-APP-WORKS.md and CONTEXT-MAP.md so they match the code as it is now, and walk me through them.',files:[{p:'03-PROJECT-MEMORY/HOW-MY-APP-WORKS.md',kind:'text'},{p:'03-PROJECT-MEMORY/CONTEXT-MAP.md',kind:'table'}]},
+ {t:'Decisions',who:'both',what:'Important choices and why they were made.',files:[{p:'03-PROJECT-MEMORY/DECISIONS.md',kind:'table',top:true}]},
+ {t:'Safety, privacy and costs',who:'ai',what:'Who can see what, what it costs, and how it could be misused.',ask:'Read AGENTS.md. Then fill in product-knowledge/05-SAFETY-AND-LAUNCH/SAFETY.md from the real code, list anything unknown as a question for me, and do not change the app.',files:[{p:'05-SAFETY-AND-LAUNCH/SAFETY.md',kind:'text'}]},
+ {t:'Going live',who:'ai',what:'How the app goes online, and how to undo a bad release. You make the launch decision.',ask:'Read AGENTS.md. Then fill in product-knowledge/05-SAFETY-AND-LAUNCH/LAUNCH.md. Do not deploy anything. Tell me what is ready, what is not, and what I must decide.',files:[{p:'05-SAFETY-AND-LAUNCH/LAUNCH.md',kind:'text'}]},
+ {t:'Keep improving',who:'both',what:'You add what users say. Your AI proposes improvements. Nothing is built until you approve it.',files:[{p:'01-MY-IDEA/FEEDBACK.md',kind:'table',top:true},{p:'03-PROJECT-MEMORY/PROPOSALS.md',kind:'table',id:'P-',proposals:true}]}];
+const WHO={you:'✍️ You write this',ai:'🤖 Your AI writes this',both:'🤝 You and your AI'};
+const EXTRA=['04-CHECKS/OPEN-ISSUES.md','03-PROJECT-MEMORY/SESSION-HANDOFF.md','03-PROJECT-MEMORY/CODE-MAP.md'];
+const REVIEW='Read AGENTS.md and run the improvement review. Read my users’ feedback, check the app for security problems, outdated parts and anything that could be simpler or faster, and look up current good practice where you can. Add at most three ideas to product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md with status "proposed", update the "Last review" date, and do not build any of them until I approve.';
+let root=null, files={}, known={}, queue=Promise.resolve(), view='journey', open=null;
+const $=id=>document.getElementById(id);
+function el(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);kids.forEach(k=>e.append(k));return e}
+function say(msg){$('status').textContent=msg}
+
+// ---------- files on the founder's own computer ----------
+async function handleFor(path,create){let dir=root;const parts=(K+path).split('/');
+  for(const part of parts.slice(0,-1))dir=await dir.getDirectoryHandle(part,{create});
+  return dir.getFileHandle(parts.at(-1),{create})}
+async function read(path){try{return await (await (await handleFor(path,false)).getFile()).text()}catch{return null}}
+// Saves run one after another. "known" is what was last seen on disk, so an edit made
+// there by someone else is noticed and never overwritten.
+function save(path,text){files[path]=text;return queue=queue.then(()=>store(path,text),()=>store(path,text))}
+async function store(path,text){
+  const disk=await read(path);
+  if(disk!==null&&disk!==known[path]){known[path]=files[path]=disk;say('“'+path+'” was changed by someone else (probably your AI) since you opened it. It has been reloaded. Please make your change again.');render();return false}
+  const w=await (await handleFor(path,true)).createWritable();await w.write(text);await w.close();
+  known[path]=text;say('Saved to product-knowledge/'+path);return true}
+function load(){return queue=queue.then(fetchAll,fetchAll)}
+async function fetchAll(){
+  const all=[...STAGES.flatMap(s=>s.files.map(f=>f.p)),...EXTRA];
+  const texts=await Promise.all(all.map(read));files={};known={};all.forEach((p,i)=>{if(texts[i]!==null)known[p]=files[p]=texts[i]});
+  let pro=false;try{await root.getFileHandle('MY-PRODUCT.html');pro=true}catch{}
+  files.pro=pro;render()}
+function db(){return new Promise((ok,no)=>{const r=indexedDB.open('founderloop',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function remember(h){try{const d=await db();d.transaction('kv','readwrite').objectStore('kv').put(h,'root')}catch{}}
+async function recall(){try{const d=await db();return await new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get('root');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch{return null}}
+async function use(h,ask){
+  if(h.queryPermission){let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await h.requestPermission({mode:'readwrite'});if(p!=='granted')return false}
+  try{await h.getDirectoryHandle('product-knowledge')}catch{say('That folder has no “product-knowledge” folder inside. Choose the top folder of your project, where FounderLoop was installed.');return false}
+  root=h;remember(h);$('where').textContent='Project: '+h.name;$('welcome').hidden=true;$('app').hidden=false;say('');await load();return true}
+
+// ---------- reading and writing the notebook's simple formats ----------
+function parseForm(text){const lines=text.split('\n'),pre=[],qs=[];let cur=null;
+  for(const line of lines){if(line.startsWith('## ')){cur={title:line.slice(3).trim(),hint:[],body:[]};qs.push(cur)}
+    else if(!cur)pre.push(line);else if(line.startsWith('>')&&!cur.body.some(x=>x.trim()))cur.hint.push(line);else cur.body.push(line)}
+  qs.forEach(q=>q.answer=q.body.join('\n').trim());return{pre:pre.join('\n').trimEnd(),qs}}
+function formText(f){return f.pre+'\n\n'+f.qs.map(q=>'## '+q.title+'\n'+q.hint.join('\n')+(q.hint.length?'\n':'')+'\n'+q.answer.replace(/^#/gm,'\\#')+'\n').join('\n')+'\n'}
+const cells=line=>line.trim().replace(/^\||\|$/g,'').split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|').replace(/<br>/g,'\n'));
+function parseTable(text){const lines=text.split('\n');const at=lines.findIndex((l,i)=>l.trim().startsWith('|')&&/^\|[\s:|-]+\|$/.test((lines[i+1]||'').trim()));
+  if(at<0)return null;let end=at+2;while(end<lines.length&&lines[end].trim().startsWith('|'))end++;
+  const head=cells(lines[at]);const rows=lines.slice(at+2,end).map(cells).map(r=>head.map((_,i)=>r[i]||'')).filter(r=>r.some(c=>c));
+  return{pre:lines.slice(0,at).join('\n'),post:lines.slice(end).join('\n'),head,rows}}
+const cellText=c=>String(c).replace(/\|/g,'\\|').replace(/\r?\n/g,'<br>').trim();
+function tableText(t){const line=r=>'| '+r.map(cellText).join(' | ')+' |';
+  return t.pre+'\n'+line(t.head)+'\n'+line(t.head.map(()=>'---'))+'\n'+(t.rows.length?t.rows:[t.head.map(()=>'')]).map(line).join('\n')+'\n'+t.post}
+const sample=r=>r.some(c=>/^Example:/i.test(c));
+function progress(f){const text=files[f.p];if(text==null)return{done:false,label:'File missing'};
+  if(f.kind==='form'){const qs=parseForm(text).qs.filter(q=>!/^Changes to/.test(q.title)),n=qs.filter(q=>q.answer).length;return{done:n>=Math.min(qs.length,5),label:n+' of '+qs.length+' answered'}}
+  if(f.kind==='table'){const t=parseTable(text),n=t?t.rows.filter(r=>!sample(r)).length:0;return{done:n>0,label:n?n+(n===1?' entry':' entries'):'Nothing yet'}}
+  const started=!/^Status: not started/m.test(text)&&!/### Not started yet/.test(text);return{done:started,label:started?'Written':'Not started'}}
+function proposals(){const t=parseTable(files['03-PROJECT-MEMORY/PROPOSALS.md']||'');if(!t)return[];const s=t.head.findIndex(h=>/^Status/i.test(h));return t.rows.filter(r=>/^proposed$/i.test(r[s]))}
+function reviewDue(){const text=files['03-PROJECT-MEMORY/PROPOSALS.md'];if(!text)return false;
+  const every=+((text.match(/^Review every:\s*(\d+)/m)||[])[1]||7),last=(text.match(/^Last review:\s*(\d{4}-\d\d-\d\d)/m)||[])[1];
+  return !last||(Date.now()-Date.parse(last))/864e5>=every}
+function handoffs(){const text=files['03-PROJECT-MEMORY/HANDOFF-LOG.md']||'';return text.split(/^### /m).slice(1).map(x=>{const[head,...rest]=x.split('\n');const o={head:head.trim(),fields:[]};
+  rest.forEach(l=>{const m=l.match(/^([A-Z][A-Za-z ]+):\s*(.*)$/);if(m)o.fields.push([m[1],m[2]]);else if(l.trim()&&o.fields.length)o.fields.at(-1)[1]+='\n'+l});return o}).filter(o=>!/^Not started yet/.test(o.head))}
+
+// ---------- screens ----------
+function copyBox(text,label){const b=el('button',{className:'quiet',textContent:label||'Copy this message for my AI'});
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(text);say('Copied. Paste it into your AI coding assistant.')}catch{say('Select the message and copy it by hand.')}};
+  return el('div',{},el('div',{className:'prompt'},el('pre',{textContent:text})),b)}
+function render(){
+  document.querySelectorAll('nav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+  const waiting=proposals().length;$('count').textContent=waiting?'('+waiting+')':'';
+  const v=$('view');v.replaceChildren();
+  if(open!==null)return stageView(v,STAGES[open],open);
+  ({journey,decide,happened,map})[view](v)}
+function journey(v){
+  const state=STAGES.map(s=>s.files.map(progress)),next=state.findIndex(fs=>!fs.every(f=>f.done));
+  v.append(el('h1',{textContent:'From idea to a product that keeps improving'}));
+  if(next>=0){const s=STAGES[next],box=el('section',{className:'next'},el('h2',{textContent:'Your next step: '+(next+1)+' · '+s.t}),el('p',{textContent:s.what}));
+    if(s.who==='ai')box.append(el('p',{className:'hint',textContent:'Your AI does this one. Copy the message, paste it into your AI coding assistant, then come back and press Refresh.'}),copyBox(s.ask));
+    else{const go=el('button',{textContent:'Fill this in now'});go.onclick=()=>{open=next;render()};box.append(go)}
+    v.append(box)}
+  if(reviewDue()&&state[0].every(f=>f.done))v.append(el('section',{},el('h2',{textContent:'An improvement review is due'}),el('p',{textContent:'Ask your AI to look for ways to make your product safer, faster and more useful. It may only propose. You approve.'}),copyBox(REVIEW)));
+  STAGES.forEach((s,i)=>{const done=state[i].every(f=>f.done);
+    const b=el('button',{className:'stage'},el('span',{className:'num',textContent:String(i+1)}),el('span',{},el('b',{textContent:s.t}),el('br'),el('span',{className:'chip '+s.who,textContent:WHO[s.who]}),' ',el('span',{className:'hint',textContent:s.what})),el('span',{className:'chip '+(done?'ok':'todo'),textContent:done?'Done':state[i].map(f=>f.label).join(' · ')}));
+    b.onclick=()=>{open=i;render()};v.append(b)})}
+function stageView(v,s,i){
+  const back=el('button',{className:'quiet',textContent:'← Back to my journey'});back.onclick=()=>{open=null;render()};
+  v.append(back,el('h1',{textContent:(i+1)+' · '+s.t}),el('p',{},el('span',{className:'chip '+s.who,textContent:WHO[s.who]}),' ',s.what));
+  if(s.ask)v.append(el('section',{},el('h2',{textContent:'Ask your AI to do this step'}),copyBox(s.ask)));
+  s.files.forEach(f=>v.append(fileView(f)))}
+function fileView(f){
+  const text=files[f.p],box=el('section',{},el('p',{className:'hint',textContent:'File: product-knowledge/'+f.p}));
+  if(text==null){box.append(el('p',{textContent:'This file is not in your project yet. Your AI will create it, or you can copy it from the FounderLoop kit.'}));return box}
+  if(f.kind==='form')formView(box,f,text);else if(f.kind==='table'&&parseTable(text))tableView(box,f,text);else textView(box,f,text);
+  return box}
+function formView(box,f,text){const form=parseForm(text);
+  form.qs.forEach((q,n)=>{const id='q'+n,ta=el('textarea',{id,value:q.answer,autocomplete:'off'});
+    ta.onchange=async()=>{q.answer=ta.value.trim();await save(f.p,formText(form))};
+    box.append(el('label',{htmlFor:id,textContent:q.title}),...q.hint.map(h=>el('p',{className:'hint',textContent:h.replace(/^>\s?/,'')})),ta)})}
+function tableView(box,f,text){const t=parseTable(text),status=t.head.findIndex(h=>/^Status/i.test(h)),decided=t.head.findIndex(h=>/^Decided/i.test(h));
+  const write=redraw=>{const done=save(f.p,tableText(t));if(redraw)render();return done};
+  box.prepend(el('pre',{className:'hint',textContent:t.pre.replace(/^#.*$/m,'').replace(/^> ?/gm,'').trim()}));
+  const add=el('button',{textContent:'+ Add '+(f.proposals?'my own idea':'one')});
+  add.onclick=()=>{const row=t.head.map(h=>/^Date$/i.test(h)?TODAY:'');
+    if(f.id){const n=Math.max(0,...t.rows.map(r=>+(r[0].match(/\d+/)||[0])[0]))+1;row[0]=f.id+n}
+    if(f.proposals)row[status]='proposed';
+    f.top?t.rows.unshift(row):t.rows.push(row);write(true)};
+  box.append(add);
+  t.rows.forEach((r,n)=>{const card=el('div',{className:'row'});
+    t.head.forEach((h,c)=>{const id=f.p+n+'-'+c,inp=el(r[c].length>60||r[c].includes('\n')?'textarea':'input',{id,value:r[c],autocomplete:'off'});
+      if(f.proposals&&(c===status||c===decided))inp.readOnly=true;
+      inp.onchange=()=>{r[c]=inp.value;write()};card.append(el('label',{htmlFor:id,textContent:(f.id?r[0]+' · ':'')+h}),inp)});
+    if(f.proposals){const set=value=>{r[status]=value;r[decided]=value==='proposed'?'':TODAY+' by the founder';write(true)};
+      if(/^proposed$/i.test(r[status])){const yes=el('button',{textContent:'Approve '+r[0]}),no=el('button',{className:'no',textContent:'Reject '+r[0]});yes.onclick=()=>set('approved');no.onclick=()=>set('rejected');card.append(yes,no)}
+      else if(/^(approved|rejected)$/i.test(r[status])){const undo=el('button',{className:'quiet',textContent:'Undo my decision on '+r[0]});undo.onclick=()=>set('proposed');card.append(undo)}}
+    const del=el('button',{className:'quiet',textContent:'Remove'});del.onclick=()=>{if(confirm('Remove this entry?')){t.rows.splice(n,1);write(true)}};card.append(del);box.append(card)})}
+function textView(box,f,text){const pre=el('pre',{textContent:text}),ta=el('textarea',{value:text,hidden:true,autocomplete:'off'}),edit=el('button',{className:'quiet',textContent:'Edit this text'});
+  ta.style.minHeight='320px';ta.setAttribute('aria-label','Edit product-knowledge/'+f.p);
+  edit.onclick=async()=>{if(ta.hidden){ta.hidden=false;pre.hidden=true;edit.textContent='Save my changes'}else if(await save(f.p,ta.value))render()};
+  box.append(pre,ta,edit)}
+function decide(v){v.append(el('h1',{textContent:'Waiting for me'}));
+  const last=handoffs()[0],need=last&&last.fields.find(x=>x[0]==='Decision needed');
+  v.append(el('section',{},el('h2',{textContent:'The decision your AI is waiting for'}),el('pre',{textContent:need&&need[1].trim()?need[1]:'Nothing is waiting from the last session.'})));
+  if(files['04-CHECKS/OPEN-ISSUES.md'])v.append(el('section',{},el('h2',{textContent:'What the automatic checks found'}),el('pre',{textContent:files['04-CHECKS/OPEN-ISSUES.md'].replace(/<!--.*?-->\n?/s,'')})));
+  v.append(el('h2',{textContent:'Improvement proposals'}),el('p',{textContent:'Your AI may only build a proposal after you approve it here.'}));
+  const f=STAGES.at(-1).files[1];v.append(fileView(f));
+  v.append(el('section',{},el('h2',{textContent:'Ask for new ideas'}),copyBox(REVIEW)))}
+function happened(v){v.append(el('h1',{textContent:'What happened'}));
+  if(files.pro)v.append(el('p',{},'You have FounderLoop Pro. ',el('a',{href:'MY-PRODUCT.html',textContent:'Open the full evidence report'}),'.'));
+  if(files['03-PROJECT-MEMORY/SESSION-HANDOFF.md'])v.append(el('section',{},el('h2',{textContent:'Latest recorded session'}),el('pre',{textContent:files['03-PROJECT-MEMORY/SESSION-HANDOFF.md'].replace(/<!--.*?-->\n?/s,'')})));
+  const list=handoffs();if(!list.length&&!files['03-PROJECT-MEMORY/SESSION-HANDOFF.md'])v.append(el('section',{},el('p',{textContent:'No sessions recorded yet. After your AI works on the project, its notes appear here.'})));
+  list.forEach(h=>{const s=el('section',{},el('h2',{textContent:h.head}));h.fields.forEach(([k,val])=>s.append(el('h3',{textContent:k}),el('pre',{textContent:val})));v.append(s)})}
+function map(v){v.append(el('h1',{textContent:'Map of my product'}),el('p',{textContent:'Each feature, the files that make it work, and the examples and decisions tied to it. Your AI reads this first so it opens the right files.'}));
+  v.append(fileView({p:'03-PROJECT-MEMORY/CONTEXT-MAP.md',kind:'table'}));
+  if(files['03-PROJECT-MEMORY/CODE-MAP.md'])v.append(el('section',{},el('h2',{textContent:'How the code files connect (made automatically)'}),el('pre',{textContent:files['03-PROJECT-MEMORY/CODE-MAP.md'].replace(/<!--.*?-->\n?/s,'')})))}
+
+// ---------- start ----------
+document.querySelectorAll('nav [data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;open=null;render()});
+$('refresh').onclick=()=>load().then(()=>say('Reloaded from your project folder.'));
+addEventListener('focus',()=>{if(root&&!document.querySelector('textarea:focus,input:focus'))load()});
+if(!window.showDirectoryPicker){$('unsupported').hidden=false;$('connect').hidden=true}
+else{$('connect').onclick=async()=>{try{await use(await showDirectoryPicker({mode:'readwrite'}),true)}catch(e){if(e.name!=='AbortError')say('Could not open that folder: '+e.message)}};
+  recall().then(async h=>{if(!h)return;if(!await use(h,false)){$('reconnect').hidden=false;$('reconnect').onclick=()=>use(h,true)}})}
+</script></html>

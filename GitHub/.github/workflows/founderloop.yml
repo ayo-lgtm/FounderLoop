@@ -1,0 +1,45 @@
+# FounderLoop on GitHub. Installed only when you ask for it (install.py --github).
+# 1. Checks every pull request against your notebook.
+# 2. Once a week, opens a reminder to run an improvement review.
+name: FounderLoop
+on:
+  pull_request:
+  schedule:
+    - cron: '17 9 * * 1' # Mondays, 09:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plan-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # The script comes from the main branch, so a change cannot rewrite its own check.
+      - name: Take the check from the main branch
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: git show "origin/$MAIN:.github/founderloop/plan_check.py" > "$RUNNER_TEMP/plan_check.py" || cp .github/founderloop/plan_check.py "$RUNNER_TEMP/plan_check.py"
+      - name: Compare this change with the founder's notebook
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python "$RUNNER_TEMP/plan_check.py" "$BASE"
+  improvement-reminder:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Open one reminder if none is open
+        run: |
+          if [ -z "$(gh issue list --state open --search 'in:title "FounderLoop improvement review"' --json number --jq '.[].number')" ]; then
+            gh issue create --title "FounderLoop improvement review is due" --body "Tell your AI coding assistant: \"Read AGENTS.md and run the improvement review.\" It will add ideas to product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md. Nothing is built until you approve a proposal in MY-NOTEBOOK.html. Close this issue when you have decided."
+          fi

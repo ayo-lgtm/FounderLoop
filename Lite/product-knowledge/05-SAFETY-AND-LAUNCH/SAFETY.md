@@ -1,6 +1,8 @@
 # Safety, privacy and costs
 
-Fill in before real people use the app. Unknown answers stay listed as questions.
+> 🤖 **Your AI fills this in.** It must be complete before real people use the app. You approve it. Unknown answers stay listed as questions.
+
+Status: not started
 
 - **Who can see, change or delete each kind of data:** (see `02-PLAN/DATABASE.md`)
 - **Data sent to outside services, and why:**
