@@ -29,8 +29,8 @@ with sync_playwright() as pw:
     options = {'args': ['--no-sandbox']}
     if os.environ.get('CHROMIUM_PATH'):
         options['executable_path'] = os.environ['CHROMIUM_PATH']
-    browser = pw.chromium.launch(**options)
     for width in (320, 375, 1366):
+        browser = pw.chromium.launch(**options)  # a fresh browser for each width
         ctx = browser.new_context(viewport={'width': width, 'height': 800})
         ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
         p = ctx.new_page()
@@ -66,7 +66,7 @@ with sync_playwright() as pw:
         p.get_by_role('link', name='Open the Notebook').click(); fits()
 
         # Notebook: write idea, examples, copy messages, paste a handoff, survive reload.
-        p.evaluate('localStorage.clear()'); p.reload()
+        assert p.evaluate('localStorage.length') == 0  # each pass starts with empty storage
         p.locator('#what').fill('A booking page for a yoga studio')
         p.locator('#never').fill('Show one client another client\'s bookings')
         p.get_by_label('EX-1 Try this').fill('Book 10 AM twice')
@@ -86,10 +86,11 @@ with sync_playwright() as pw:
         p.locator('#paste').fill('<img src=x onerror=alert(1)>')
         p.locator('#add-handoff').click()
         assert 'Missing:' in p.locator('#status').inner_text() and p.locator('.entry img').count() == 0
-        p.wait_for_timeout(500)  # the browser writes its storage to disk a moment after the page saves
         p.reload()
         p.wait_for_function("document.getElementById('what').value === 'A booking page for a yoga studio'", timeout=5000)
-        assert p.locator('#handoffs .entry').count() == 2
+        # If the browser drops its main store, the notebook comes back from the second copy.
+        p.evaluate("localStorage.removeItem('founderloop-notebook-v1')"); p.reload()
+        p.wait_for_function("document.querySelectorAll('#handoffs .entry').length === 2 && document.getElementById('what').value === 'A booking page for a yoga studio'", timeout=5000)
         fits()
 
         # Project notebook page: fill in the idea, approve a proposal, refuse to overwrite the AI's edits.
@@ -181,10 +182,9 @@ with sync_playwright() as pw:
         p.locator('summary').first.click(); fits()
         assert not errors, errors
         print(width, 'pass')
-        ctx.close()
+        browser.close()
 
     # Browsers that cannot write files still show the notebook, read-only.
-    browser.close()
     browser = pw.chromium.launch(**options)
     v=browser.new_page(); v.add_init_script('delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker')
     v.goto(f'http://127.0.0.1:{srv.server_port}/MY-NOTEBOOK.html')

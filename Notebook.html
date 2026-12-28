@@ -60,10 +60,14 @@ button.quiet{background:#fff;color:#105348;border:1px solid #738e83}.row{display
 const KEY='founderloop-notebook-v1';
 const FIELDS=['Goal','Changed','Why','Tested','Not covered','Open problems','Decision needed','Next step'];
 const $=id=>document.getElementById(id);
-let db=load();
+let db=load(), copies=Promise.resolve();  // second copies are written one after another, so an older one never lands last
 function blank(){return {fields:{},examples:[{try:'',expect:'',result:'not tried yet',mine:false},{try:'',expect:'',result:'not tried yet',mine:false}],handoffs:[],decisions:[]}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.examples))return d}catch(e){}return blank()}
-function save(msg){try{localStorage.setItem(KEY,JSON.stringify(db));if(msg)say(msg)}catch(e){say('Could not save in this browser. Download a backup.')}}
+function save(msg){try{const text=JSON.stringify(db);localStorage.setItem(KEY,text);copies=copies.then(()=>second(text));if(msg)say(msg)}catch(e){say('Could not save in this browser. Download a backup.')}}
+// A second copy in another browser store. Browsers sometimes drop the first one for pages opened as local files.
+function second(text){return new Promise(ok=>{try{const r=indexedDB.open('founderloop-notebook',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>ok(null);
+  r.onsuccess=()=>{try{const st=r.result.transaction('kv',text===undefined?'readonly':'readwrite').objectStore('kv'),q=text===undefined?st.get(KEY):st.put(text,KEY);q.onsuccess=()=>ok(text===undefined?q.result||null:text);q.onerror=()=>ok(null)}catch(e){ok(null)}}}catch(e){ok(null)}})}
+function fill(){document.querySelectorAll('[data-field]').forEach(i=>i.value=db.fields[i.id]||'')}
 function say(t){$('status').textContent=t}
 function today(){return new Date().toISOString().slice(0,10)}
 function el(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);kids.forEach(k=>e.append(k));return e}
@@ -115,4 +119,6 @@ $('markdown').onclick=()=>download('founderloop-notebook-'+today()+'.md','text/m
 $('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.examples)||!Array.isArray(d.handoffs))throw 0;db=Object.assign(blank(),d);save('Backup restored.');document.querySelectorAll('[data-field]').forEach(i=>i.value=db.fields[i.id]||'');render()}catch(_){say('That file is not a FounderLoop backup.')}e.target.value=''};
 $('clear').onclick=()=>{if(confirm('Delete everything in this notebook on this browser? Download a backup first if you need it.')){db=blank();save('Notebook cleared.');document.querySelectorAll('[data-field]').forEach(i=>i.value='');render()}};
 render();
+if(localStorage.getItem(KEY)!==null)copies=copies.then(()=>second(localStorage.getItem(KEY)));  // refresh the second copy in case the last write to it was cut short
+else second().then(text=>{try{const d=JSON.parse(text);if(d&&Array.isArray(d.examples)&&localStorage.getItem(KEY)===null){db=Object.assign(blank(),d);localStorage.setItem(KEY,text);fill();render()}}catch(e){}});
 </script></html>
