@@ -132,13 +132,14 @@ with sync_playwright() as pw:
         log='product-knowledge/03-PROJECT-MEMORY/HANDOFF-LOG.md'
         put('.git/config','[remote "origin"]\n\turl = https://github.com/acme/shop.git\n'); put('.git/HEAD','ref: refs/heads/main\n')
         put('app.py','print("hi")\n'); put('hidden.py','x = 1\n'); put('node_modules/lib/a.js','1')
-        put(log,p.evaluate(f"__read('{log}')").replace('### Not started yet','### '+p.evaluate('TODAY')+' · Test AI\nGoal: greet\nChanged: added a greeting\nWhere:\n- `app.py` lines 1-3: says hello to the visitor\n- `ghost.py`: charges the card\nTested: ran it\nOpen problems: none\nDecision needed: Which colour?\n\n### Not started yet'))
+        put(log,p.evaluate(f"__read('{log}')").replace('### Not started yet','### '+p.evaluate('TODAY')+' · Test AI\nGoal: greet\nChanged: added a greeting\nWhere:\n- `app.py` lines 1-3: says hello to the visitor\n- `ghost.py`: charges the card\n- `product-knowledge/01-MY-IDEA/REQUESTS.md`: marked the request done\nTested: ran it\nOpen problems: none\nDecision needed: Which colour?\n\n### Not started yet'))
         p.locator('#refresh').click(); p.evaluate('queue')
         p.get_by_role('button',name='My journey').click()
         assert '1 file(s) changed without being mentioned. 1 file(s) were named but did not change.' in p.locator('#view').inner_text()
         p.get_by_role('button',name='See what does not match').click()
         box=p.locator('#truth').inner_text()
         quiet,wrong,ok=(box.index(x) for x in ('does not mention it','not changed since then','explained in the report'))
+        assert 'REQUESTS.md' not in box  # notebook files are not code and are never reported as missing changes
         assert quiet<box.index('hidden.py')<wrong<box.index('ghost.py')<ok<box.index('app.py') and 'node_modules' not in box and 'says hello to the visitor' in box, box
         assert p.locator('#truth a').last.get_attribute('href')=='https://github.com/acme/shop/blob/main/app.py#L1-L3'
         p.get_by_role('button',name='Copy a message asking my AI to explain').click()

@@ -149,7 +149,7 @@ function changedFiles(){const out=[],old=seen.files;
 function claims(){const since=seen.at.slice(0,10),out=new Map();
   const texts=handoffs().filter(h=>((h.head.match(/\d{4}-\d\d-\d\d/)||['9999'])[0])>=since).flatMap(h=>h.fields.filter(x=>x[0]==='Where'||x[0]==='Changed').map(x=>x[1]));
   if(files[SESSION])texts.push(files[SESSION]);
-  texts.forEach(t=>t.split('\n').forEach(line=>{for(const m of line.matchAll(/`([^`\s]+)`/g)){const path=m[1].replace(/^\.\//,'');if(!/[.\/]/.test(path))continue;
+  texts.forEach(t=>t.split('\n').forEach(line=>{for(const m of line.matchAll(/`([^`\s]+)`/g)){const path=m[1].replace(/^\.\//,'');if(!/[.\/]/.test(path)||!isCode(path))continue;
     const rest=line.slice(m.index+m[0].length),ln=rest.match(/^\s*,?\s*lines?\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
     out.set(path,{ln,what:rest.replace(/^\s*,?\s*(lines?\s*\d+(\s*[-–]\s*\d+)?)?\s*[:—–-]*\s*/i,'').trim()})}}));return out}
 function onGitHub(path,ln){if(!repo||!tree.has(path))return'';
