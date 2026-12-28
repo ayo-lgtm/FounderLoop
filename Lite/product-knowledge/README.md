@@ -26,6 +26,10 @@ your part into boxes, and is where you approve or reject what your AI proposes.
 3. **Build:** one small change at a time.
 4. **Check:** ask to see the example tried both ways. "It should work" is not a result.
 5. **Close:** ask for the handoff entry. Read "Decision needed" and "Open problems".
+6. **Check it is true:** open `MY-NOTEBOOK.html`, go to "What happened", and see whether the
+   files your AI says it changed are the files that really changed.
+
+Short on time? One message works at every stage: "Read AGENTS.md and continue with my next step."
 
 ## Keeping your product improving
 

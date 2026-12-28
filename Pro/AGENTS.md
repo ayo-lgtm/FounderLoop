@@ -20,6 +20,18 @@ the project root. Use `python` instead of `python3` if that is how Python is nam
    what is still open, and what decision is waiting for them.
 5. If the monitor is wanted and not running, start it with `loop.py on`.
 
+## When the founder says "continue" or "next step"
+
+Find the first unfinished step in this order and do it: the idea (`01-MY-IDEA/IDEA.md`),
+the plan files in `02-PLAN/`, the examples and requirements, the next open request in
+`REQUESTS.md`, `HOW-MY-APP-WORKS.md` and the context map, `SAFETY.md`, `LAUNCH.md`, then
+an improvement review. Say which step you are on before you start.
+
+Do not make the founder write more than they have to. Once the first three idea
+questions are answered, draft the remaining answers and the plan yourself, mark each
+guess as **assumption**, and ask them to correct it. Drafts of their idea go in your
+message, not in `IDEA.md`, until they agree.
+
 ## Before you build anything
 
 - Restate the request in one sentence and get the founder's confirmation.
@@ -81,6 +93,11 @@ input to `python3 -I .product-framework/loop.py save`:
 ```
 {"actor":"<your tool name>","goal":"what the founder wanted","change":"what changed, in plain words","why":"the reason","limits":"what was not or could not be checked","open":"unresolved problems","decision":"the question the founder must answer next","next":"what the next session should do first","resume":"files to read and tests to run to continue"}
 ```
+
+In `change`, name every file you changed with its path in backticks and say in plain
+words what each part does, so a person who cannot read code could tell an engineer where
+to look. The monitor records the files that really changed, and the founder's notebook
+page compares them with what you wrote.
 
 Then run `loop.py check`, update `04-CHECKS/EXAMPLES.md` in plain words if it exists,
 record decisions in `DECISIONS.md`, and ask the founder to reload `MY-PRODUCT.html`.

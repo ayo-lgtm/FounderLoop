@@ -157,6 +157,12 @@ variable to disable. `graph_test.py` runs a simulated CLI check.
 
 - `MY-NOTEBOOK.html` edits the notebook files in place through the browser's File System
   Access API (Chrome and Edge on desktop). It makes no network requests.
+- The page keeps a snapshot of every project file's size and modification time in the
+  browser's IndexedDB, outside the project folder, and compares it with the paths named in
+  backticks in the handoff. It keeps the founder's approvals and idea text there too, and
+  flags differences. Clearing browser data resets these records. Skipped folders include
+  `.git`, `node_modules`, build output and virtual environments; the scan stops at 5,000 files.
+- The GitHub check applies the same comparison to a pull request's real diff.
 - `03-PROJECT-MEMORY/CODE-MAP.md` is generated on every sync from the import graph and
   `requirements.json`: each feature's code, tests and dependencies, and each file's users.
 - Changes to `REQUESTS.md`, `FEEDBACK.md` and `PROPOSALS.md` do not expire test results, so a

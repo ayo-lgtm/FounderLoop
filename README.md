@@ -12,7 +12,7 @@ and open **START-HERE.html** in your browser. It asks one question and gives you
 | You build with… | Use | Needs |
 | --- | --- | --- |
 | Lovable, Bolt, Replit, v0, or a chat (ChatGPT, Claude) | **Notebook.html**: copy-paste, nothing to install | A browser |
-| An assistant that edits files (Claude Code, Cursor, Copilot, Gemini CLI, Codex) | **Lite**: a five-folder notebook in your project, plus `MY-NOTEBOOK.html`, one page where you fill in your part and approve changes | Chrome or Edge for the page (Python to use the installer) |
+| An assistant that edits files (Claude Code, Cursor, Copilot, Gemini CLI, Codex) | **Lite**: a five-folder notebook in your project, plus `MY-NOTEBOOK.html`, one page where you fill in your part and approve changes | Chrome or Edge to edit on the page (Python to use the installer) |
 | The same, plus automatic checks | **Pro**: Lite plus a dashboard and tests that compare expected, claimed and measured results | Git, Python 3.10+ |
 
 You can move from Notebook to Lite to Pro at any time without losing notes.
@@ -33,19 +33,30 @@ idea to launching, each followed by a check you do yourself.
 ## Your notebook page
 
 After installing, open `MY-NOTEBOOK.html` from your project folder in Chrome or Edge and choose
-that folder. The page reads and writes the notebook files directly on your computer. Nothing is
+that folder. Other browsers show the notebook but cannot save changes to it. The page reads and writes the notebook files directly on your computer. Nothing is
 uploaded, and there is no account.
 
 - **My journey:** twelve steps from idea to a product that keeps improving. Each step says
   whether you or your AI writes it, and gives you the message to paste when it is the AI's turn.
 - **Waiting for me:** the decision your AI is waiting for, and its improvement proposals with
   Approve and Reject buttons. Assistants are told to build only approved proposals.
-- **What happened:** the notes your AI left after each session.
+- **What happened:** the notes your AI left after each session, and a check of whether they
+  are true. The page watches your project's files itself. It lists files that changed
+  without being mentioned, and files the report names that did not change. Each explained
+  change links to that place on GitHub. A button builds a brief you can hand to an engineer.
+- **Changed without you:** the page keeps its own record of what you approved and what you
+  wrote as your idea. An approval or idea change it did not see you make is shown with an
+  undo button.
 - **Map:** each feature, its files, and the examples and decisions tied to it. Assistants read
   this first so they open the right files. Pro also builds a code map automatically.
 
 The same files can be edited by hand or on github.com. Each one starts with a line that says
 who fills it in.
+
+What the truth check can and cannot do: it proves which files changed and catches a report
+that leaves some out or names ones that did not change. It cannot read code to confirm that
+a sentence describes it correctly. For that, use your examples (expected result against
+what really happened), the "second AI" message on the page, or Pro's tests.
 
 A file cannot wake an AI up. For improvements to happen regularly, something has to start a
 session: you, a scheduled task in your AI tool, or the weekly GitHub reminder.

@@ -47,6 +47,22 @@ def main():
     elif code:
         fine.append('The change comes with a handoff note.')
 
+    if code and LOG in paths:
+        added = [l[1:] for l in git('diff', base, 'HEAD', '--', LOG).stdout.splitlines() if l.startswith('+') and not l.startswith('+++')]
+        said = {m.lstrip('./') for l in added for m in re.findall(r'`([^`\s]+)`', l) if '/' in m or '.' in m}
+        real = {p for p in code if not re.search(r'(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock|uv\.lock)$', p)}
+        every = set(paths)
+        if not said:
+            stop.append('The handoff note does not say where the changes are. Ask your AI to list each file it changed under "Where".')
+        else:
+            for p in sorted(said - every):
+                stop.append(f'The handoff note says `{p}` was changed, but that file did not change.')
+            quiet = sorted(real - said)
+            if quiet:
+                stop.append('These files changed but the handoff note does not mention them: ' + ', '.join(f'`{p}`' for p in quiet) + '. Ask your AI what it did there.')
+            if not (said - every) and not quiet:
+                fine.append('Every changed file is named in the handoff note, and every named file really changed.')
+
     now = at('HEAD', 'AGENTS.md')
     if 'FounderLoop:start' in at(base, 'AGENTS.md') and 'FounderLoop:start' not in now:
         stop.append('The FounderLoop rules were removed from AGENTS.md. Your AI must not remove its own rules.')

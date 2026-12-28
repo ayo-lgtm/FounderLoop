@@ -128,12 +128,22 @@ with tempfile.TemporaryDirectory() as tmp:
     props = g / 'product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md'
     blank = '| | | | | | | |'
     (g / 'app.py').write_text('print("hello")\n', encoding='utf-8')
-    log.write_text(log.read_text(encoding='utf-8').replace('### Not started yet', '### 2026-01-02 · Test\nGoal: greet\n\n### Not started yet'), encoding='utf-8')
+    log.write_text(log.read_text(encoding='utf-8').replace('### Not started yet', '### 2026-01-02 · Test\nGoal: greet\nWhere:\n- `app.py` line 1: says hello\n- `billing.py`: charges cards\n\n### Not started yet'), encoding='utf-8')
     props.write_text(props.read_text(encoding='utf-8').replace(blank, '| P-1 | Add a cache | Faster | Low | Review | proposed | |'), encoding='utf-8')
-    commit(g, 'code with handoff and a proposal')
-    assert 'Nothing blocks this change' in plan(True)
+    commit(g, 'handoff names a file that did not change')
+    assert 'says `billing.py` was changed, but that file did not change' in plan(False)
+    git(g, 'reset', '-q', '--soft', 'HEAD~1')
+    log.write_text(log.read_text(encoding='utf-8').replace('- `billing.py`: charges cards\n', ''), encoding='utf-8')
+    (g / 'secret.py').write_text('x = 1\n', encoding='utf-8')
+    commit(g, 'a changed file is not mentioned')
+    assert 'do not mention them' not in plan(False) and 'does not mention them: `secret.py`' in plan(False)
+    git(g, 'reset', '-q', '--soft', 'HEAD~1')
+    (g / 'secret.py').unlink()
+    commit(g, 'code with a true handoff and a proposal')
+    out = plan(True)
+    assert 'Nothing blocks this change' in out and 'every named file really changed' in out
     (g / 'app.py').write_text('print("cached")\n', encoding='utf-8')
-    log.write_text(log.read_text(encoding='utf-8').replace('Goal: greet', 'Goal: greet, then cache'), encoding='utf-8')
+    log.write_text(log.read_text(encoding='utf-8').replace('Goal: greet', 'Goal: greet, then cache `app.py`'), encoding='utf-8')
     props.write_text(props.read_text(encoding='utf-8').replace('| proposed |', '| done |'), encoding='utf-8')
     commit(g, 'built without approval')
     assert 'P-1 is marked done, but you never approved it' in plan(False)
@@ -143,7 +153,7 @@ with tempfile.TemporaryDirectory() as tmp:
     commit(g, 'approved, rules removed')
     out = plan(False)
     assert 'rules were removed' in out and 'Make sure that was you' in out
-    print('PASS GitHub check installs on request and flags missing handoff, unapproved work and removed rules')
+    print('PASS GitHub check installs on request and flags missing or untrue handoffs, unapproved work and removed rules')
 
     # 6. Pro writes the code map, and a founder's approval does not expire test results.
     codemap = (b / 'product-knowledge/03-PROJECT-MEMORY/CODE-MAP.md').read_text(encoding='utf-8')

@@ -23,7 +23,7 @@ STUB='''async()=>{const root=await navigator.storage.getDirectory();for await(co
 const proj=await root.getDirectoryHandle('my-app',{create:true});
 for(const [path,text] of Object.entries(SEED)){let d=proj;const parts=path.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x,{create:true});const w=await(await d.getFileHandle(parts.at(-1),{create:true})).createWritable();await w.write(text);await w.close()}
 window.showDirectoryPicker=async()=>proj;window.__read=async path=>{let d=proj;const parts=path.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);return (await(await d.getFileHandle(parts.at(-1))).getFile()).text()};
-window.__write=async(path,text)=>{let d=proj;const parts=path.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);const w=await(await d.getFileHandle(parts.at(-1))).createWritable();await w.write(text);await w.close()}}'''.replace('SEED',json.dumps(seed))
+window.__write=async(path,text)=>{let d=proj;const parts=path.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x,{create:true});const w=await(await d.getFileHandle(parts.at(-1),{create:true})).createWritable();await w.write(text);await w.close()}}'''.replace('SEED',json.dumps(seed))
 
 with sync_playwright() as pw:
     options = {'args': ['--no-sandbox']}
@@ -86,6 +86,7 @@ with sync_playwright() as pw:
         p.locator('#paste').fill('<img src=x onerror=alert(1)>')
         p.locator('#add-handoff').click()
         assert 'Missing:' in p.locator('#status').inner_text() and p.locator('.entry img').count() == 0
+        p.wait_for_timeout(500)  # the browser writes its storage to disk a moment after the page saves
         p.reload()
         p.wait_for_function("document.getElementById('what').value === 'A booking page for a yoga studio'", timeout=5000)
         assert p.locator('#handoffs .entry').count() == 2
@@ -126,6 +127,45 @@ with sync_playwright() as pw:
         assert p.locator('#view img').count()==0 and 'booking form |' in p.evaluate("__read('product-knowledge/01-MY-IDEA/REQUESTS.md')")
         p.get_by_role('button',name='What happened').click(); p.get_by_role('button',name='Map').click(); fits()
 
+        # The page checks the AI's report against the files that really changed.
+        put=lambda path,text:p.evaluate("([a,b])=>__write(a,b)",[path,text])
+        log='product-knowledge/03-PROJECT-MEMORY/HANDOFF-LOG.md'
+        put('.git/config','[remote "origin"]\n\turl = https://github.com/acme/shop.git\n'); put('.git/HEAD','ref: refs/heads/main\n')
+        put('app.py','print("hi")\n'); put('hidden.py','x = 1\n'); put('node_modules/lib/a.js','1')
+        put(log,p.evaluate(f"__read('{log}')").replace('### Not started yet','### '+p.evaluate('TODAY')+' · Test AI\nGoal: greet\nChanged: added a greeting\nWhere:\n- `app.py` lines 1-3: says hello to the visitor\n- `ghost.py`: charges the card\nTested: ran it\nOpen problems: none\nDecision needed: Which colour?\n\n### Not started yet'))
+        p.locator('#refresh').click(); p.evaluate('queue')
+        p.get_by_role('button',name='My journey').click()
+        assert '1 file(s) changed without being mentioned. 1 file(s) were named but did not change.' in p.locator('#view').inner_text()
+        p.get_by_role('button',name='See what does not match').click()
+        box=p.locator('#truth').inner_text()
+        quiet,wrong,ok=(box.index(x) for x in ('does not mention it','not changed since then','explained in the report'))
+        assert quiet<box.index('hidden.py')<wrong<box.index('ghost.py')<ok<box.index('app.py') and 'node_modules' not in box and 'says hello to the visitor' in box, box
+        assert p.locator('#truth a').last.get_attribute('href')=='https://github.com/acme/shop/blob/main/app.py#L1-L3'
+        p.get_by_role('button',name='Copy a message asking my AI to explain').click()
+        assert 'hidden.py' in clipboard() and 'app.py' not in clipboard()
+        p.get_by_role('button',name='Copy a brief for an engineer').click()
+        assert 'What the product is: A booking page' in clipboard() and 'github.com/acme/shop' in clipboard() and '`app.py` lines 1-3' in clipboard()
+        fits()
+        p.get_by_role('button',name='I have checked these. Start watching from now').click()
+        p.wait_for_function("!document.getElementById('truth').textContent.includes('hidden.py')")
+        assert 'ghost.py' in p.locator('#truth').inner_text()
+
+        # An approval or an idea change that did not come from this page is flagged and can be undone.
+        idea_path='product-knowledge/01-MY-IDEA/IDEA.md'
+        mine=p.evaluate(f"__read('{idea_path}')")
+        put(idea_path,mine.replace('My clients','Everyone on earth'))
+        put(prop,p.evaluate(f"__read('{prop}')").replace('| approved |','| approved |',1)+'| P-2 | Sell user data | Money | High | AI | approved | 2026-01-01 by the founder |\n')
+        p.locator('#refresh').click(); p.evaluate('queue')
+        p.get_by_role('button',name='Waiting for me').click()
+        guard=p.locator('#guard').inner_text()
+        assert 'P-2 · Sell user data' in guard and 'Before: My clients' in guard and 'Now: Everyone on earth' in guard and 'P-1' not in guard, guard
+        p.get_by_role('button',name='No, undo P-2').click(); p.evaluate('queue')
+        p.get_by_role('button',name='Put my idea text back').click(); p.evaluate('queue')
+        assert '| P-2 | Sell user data | Money | High | AI | proposed |' in p.evaluate(f"__read('{prop}')")
+        got=p.evaluate(f"__read('{idea_path}')")
+        assert got==mine and p.locator('#guard').count()==0, (got==mine, p.locator('#guard').count() and p.locator('#guard').inner_text(), p.evaluate(f"__read('{prop}')")[-400:])
+        fits()
+
         # Example app and its dashboard.
         p.goto(url('START-HERE.html'))
         p.get_by_role('link', name='Try the example →').click(); fits()
@@ -141,4 +181,17 @@ with sync_playwright() as pw:
         assert not errors, errors
         print(width, 'pass')
         ctx.close()
+
+    # Browsers that cannot write files still show the notebook, read-only.
+    browser.close()
+    browser = pw.chromium.launch(**options)
+    v=browser.new_page(); v.add_init_script('delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker')
+    v.goto(f'http://127.0.0.1:{srv.server_port}/MY-NOTEBOOK.html')
+    v.locator('#pick').set_input_files(str(ROOT/'Lite'))
+    v.get_by_role('heading',name='Your next step: 1 · My idea').wait_for()
+    v.get_by_role('button',name='Fill this in now').click()
+    v.get_by_label('What am I building?').fill('x'); v.get_by_label('What am I building?').blur()
+    assert 'can only show your notebook' in v.locator('#status').inner_text()
+    assert v.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    print('view only pass')
     browser.close()

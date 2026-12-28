@@ -29,7 +29,8 @@ footer{margin:30px 0;color:#47685d;font-size:15px}[hidden]{display:none!importan
 <section><h2>Open your project</h2>
 <p id="how">Press the button and choose your project folder: the one that contains <b>product-knowledge</b>.</p>
 <button id="connect">Choose my project folder</button><button id="reconnect" class="quiet" hidden>Reopen my last project</button>
-<p id="unsupported" class="hint" hidden>This browser cannot edit files on your computer. Open this page in Chrome or Edge on a laptop or desktop. Without it you can still open the files in <b>product-knowledge</b> and type in the ones marked “✍️ You fill this in”.</p>
+<div id="viewonly" hidden><label for="pick">Choose my project folder (view only in this browser)</label><input type="file" id="pick" webkitdirectory></div>
+<p id="unsupported" class="hint" hidden>This browser can show your notebook but cannot save changes to it. To type into it and approve proposals, open this page in Chrome or Edge on a laptop or desktop. Without it you can still open the files in <b>product-knowledge</b> and type in the ones marked “✍️ You fill this in”.</p>
 </section></div>
 
 <div id="app" hidden>
@@ -58,7 +59,12 @@ const STAGES=[
 const WHO={you:'✍️ You write this',ai:'🤖 Your AI writes this',both:'🤝 You and your AI'};
 const EXTRA=['04-CHECKS/OPEN-ISSUES.md','03-PROJECT-MEMORY/SESSION-HANDOFF.md','03-PROJECT-MEMORY/CODE-MAP.md'];
 const REVIEW='Read AGENTS.md and run the improvement review. Read my users’ feedback, check the app for security problems, outdated parts and anything that could be simpler or faster, and look up current good practice where you can. Add at most three ideas to product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md with status "proposed", update the "Last review" date, and do not build any of them until I approve.';
-let root=null, files={}, known={}, queue=Promise.resolve(), view='journey', open=null;
+let root=null, ro=null, name='', files={}, known={}, queue=Promise.resolve(), view='journey', open=null;
+let tree=new Map(), seen=null, justStarted=false, mine={approvals:{},idea:null}, repo=null;
+const IDEAP='01-MY-IDEA/IDEA.md', PROP='03-PROJECT-MEMORY/PROPOSALS.md', CMAP='03-PROJECT-MEMORY/CONTEXT-MAP.md', SESSION='03-PROJECT-MEMORY/SESSION-HANDOFF.md';
+const PHASES={0:'Describe it',2:'Plan it',6:'Build it',9:'Launch it and keep improving'};
+const SKIP=new Set(['.git','node_modules','.next','dist','build','out','.venv','venv','__pycache__','.cache','target','vendor','.turbo','coverage']);
+const isCode=p=>!p.startsWith(K)&&!p.startsWith('.product-framework/')&&!/^MY-(NOTEBOOK|PRODUCT)\.html$/.test(p);
 const $=id=>document.getElementById(id);
 function el(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);kids.forEach(k=>e.append(k));return e}
 function say(msg){$('status').textContent=msg}
@@ -67,10 +73,20 @@ function say(msg){$('status').textContent=msg}
 async function handleFor(path,create){let dir=root;const parts=(K+path).split('/');
   for(const part of parts.slice(0,-1))dir=await dir.getDirectoryHandle(part,{create});
   return dir.getFileHandle(parts.at(-1),{create})}
-async function read(path){try{return await (await (await handleFor(path,false)).getFile()).text()}catch{return null}}
+async function readAny(full){try{if(ro){const f=ro.get(full);return f?await f.text():null}
+  let dir=root;const parts=full.split('/');for(const x of parts.slice(0,-1))dir=await dir.getDirectoryHandle(x);
+  return await (await (await dir.getFileHandle(parts.at(-1))).getFile()).text()}catch{return null}}
+const read=path=>readAny(K+path);
+// Every file in the project with its size and last-changed time, read by this page itself.
+async function scan(){const out=new Map();
+  if(ro){for(const[p,f]of ro)if(!p.split('/').some(x=>SKIP.has(x)))out.set(p,[f.size,f.lastModified]);return out}
+  async function walk(dir,pre){for await(const[n,h]of dir.entries()){if(out.size>=5000)return;
+    if(h.kind==='directory'){if(!SKIP.has(n))await walk(h,pre+n+'/')}else{const f=await h.getFile();out.set(pre+n,[f.size,f.lastModified])}}}
+  await walk(root,'');return out}
 // Saves run one after another. "known" is what was last seen on disk, so an edit made
 // there by someone else is noticed and never overwritten.
-function save(path,text){files[path]=text;return queue=queue.then(()=>store(path,text),()=>store(path,text))}
+function save(path,text){if(ro){say('This browser can only show your notebook. Open this page in Chrome or Edge to save changes.');return Promise.resolve(false)}
+  files[path]=text;return queue=queue.then(()=>store(path,text),()=>store(path,text))}
 async function store(path,text){
   const disk=await read(path);
   if(disk!==null&&disk!==known[path]){known[path]=files[path]=disk;say('“'+path+'” was changed by someone else (probably your AI) since you opened it. It has been reloaded. Please make your change again.');render();return false}
@@ -80,15 +96,24 @@ function load(){return queue=queue.then(fetchAll,fetchAll)}
 async function fetchAll(){
   const all=[...STAGES.flatMap(s=>s.files.map(f=>f.p)),...EXTRA];
   const texts=await Promise.all(all.map(read));files={};known={};all.forEach((p,i)=>{if(texts[i]!==null)known[p]=files[p]=texts[i]});
-  let pro=false;try{await root.getFileHandle('MY-PRODUCT.html');pro=true}catch{}
-  files.pro=pro;render()}
+  files.pro=await readAny('MY-PRODUCT.html')!==null;
+  tree=await scan();
+  seen=await kv('seen:'+name);if(!seen){justStarted=true;await watchFromNow()}
+  mine=await kv('mine:'+name)||{approvals:{},idea:null};
+  if(mine.idea===null&&files[IDEAP]){mine.idea=files[IDEAP];kv('mine:'+name,mine)}
+  const cfg=await readAny('.git/config')||'',head=await readAny('.git/HEAD')||'',m=cfg.match(/github\.com[:\/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\s*$/m);
+  repo=m?{url:'https://github.com/'+m[1]+'/'+m[2],branch:(head.match(/refs\/heads\/(\S+)/)||[])[1]||'main'}:null;
+  render()}
+function watchFromNow(){seen={at:new Date().toISOString(),files:Object.fromEntries(tree)};return kv('seen:'+name,seen)}
 function db(){return new Promise((ok,no)=>{const r=indexedDB.open('founderloop',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
-async function remember(h){try{const d=await db();d.transaction('kv','readwrite').objectStore('kv').put(h,'root')}catch{}}
-async function recall(){try{const d=await db();return await new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get('root');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch{return null}}
+// A small private store in this browser. The AI working in the project folder cannot reach it.
+async function kv(key,val){try{const d=await db(),st=d.transaction('kv',val===undefined?'readonly':'readwrite').objectStore('kv');
+  return await new Promise(ok=>{const r=val===undefined?st.get(key):st.put(val,key);r.onsuccess=()=>ok(val===undefined?r.result??null:val);r.onerror=()=>ok(null)})}catch{return null}}
+const remember=h=>kv('root',h), recall=()=>kv('root');
 async function use(h,ask){
   if(h.queryPermission){let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await h.requestPermission({mode:'readwrite'});if(p!=='granted')return false}
   try{await h.getDirectoryHandle('product-knowledge')}catch{say('That folder has no “product-knowledge” folder inside. Choose the top folder of your project, where FounderLoop was installed.');return false}
-  root=h;remember(h);$('where').textContent='Project: '+h.name;$('welcome').hidden=true;$('app').hidden=false;say('');await load();return true}
+  root=h;ro=null;name=h.name;remember(h);$('where').textContent='Project: '+h.name;$('welcome').hidden=true;$('app').hidden=false;say('');await load();return true}
 
 // ---------- reading and writing the notebook's simple formats ----------
 function parseForm(text){const lines=text.split('\n'),pre=[],qs=[];let cur=null;
@@ -106,15 +131,69 @@ function tableText(t){const line=r=>'| '+r.map(cellText).join(' | ')+' |';
   return t.pre+'\n'+line(t.head)+'\n'+line(t.head.map(()=>'---'))+'\n'+(t.rows.length?t.rows:[t.head.map(()=>'')]).map(line).join('\n')+'\n'+t.post}
 const sample=r=>r.some(c=>/^Example:/i.test(c));
 function progress(f){const text=files[f.p];if(text==null)return{done:false,label:'File missing'};
-  if(f.kind==='form'){const qs=parseForm(text).qs.filter(q=>!/^Changes to/.test(q.title)),n=qs.filter(q=>q.answer).length;return{done:n>=Math.min(qs.length,5),label:n+' of '+qs.length+' answered'}}
+  if(f.kind==='form'){const qs=parseForm(text).qs.filter(q=>!optional(q)),n=qs.filter(q=>q.answer).length;return{done:n>=qs.length,label:n+' of '+qs.length+' needed answers'}}
   if(f.kind==='table'){const t=parseTable(text),n=t?t.rows.filter(r=>!sample(r)).length:0;return{done:n>0,label:n?n+(n===1?' entry':' entries'):'Nothing yet'}}
   const started=!/^Status: not started/m.test(text)&&!/### Not started yet/.test(text);return{done:started,label:started?'Written':'Not started'}}
+const optional=q=>/^Changes to/.test(q.title)||q.hint.some(h=>/^>\s*Optional\./.test(h));
 function proposals(){const t=parseTable(files['03-PROJECT-MEMORY/PROPOSALS.md']||'');if(!t)return[];const s=t.head.findIndex(h=>/^Status/i.test(h));return t.rows.filter(r=>/^proposed$/i.test(r[s]))}
 function reviewDue(){const text=files['03-PROJECT-MEMORY/PROPOSALS.md'];if(!text)return false;
   const every=+((text.match(/^Review every:\s*(\d+)/m)||[])[1]||7),last=(text.match(/^Last review:\s*(\d{4}-\d\d-\d\d)/m)||[])[1];
   return !last||(Date.now()-Date.parse(last))/864e5>=every}
 function handoffs(){const text=files['03-PROJECT-MEMORY/HANDOFF-LOG.md']||'';return text.split(/^### /m).slice(1).map(x=>{const[head,...rest]=x.split('\n');const o={head:head.trim(),fields:[]};
   rest.forEach(l=>{const m=l.match(/^([A-Z][A-Za-z ]+):\s*(.*)$/);if(m)o.fields.push([m[1],m[2]]);else if(l.trim()&&o.fields.length)o.fields.at(-1)[1]+='\n'+l});return o}).filter(o=>!/^Not started yet/.test(o.head))}
+
+// ---------- is the AI's report true? ----------
+function changedFiles(){const out=[],old=seen.files;
+  for(const[p,v]of tree)if(isCode(p)&&(!old[p]||old[p][0]!==v[0]||old[p][1]!==v[1]))out.push(p);
+  for(const p in old)if(isCode(p)&&!tree.has(p))out.push(p);return out.sort()}
+function claims(){const since=seen.at.slice(0,10),out=new Map();
+  const texts=handoffs().filter(h=>((h.head.match(/\d{4}-\d\d-\d\d/)||['9999'])[0])>=since).flatMap(h=>h.fields.filter(x=>x[0]==='Where'||x[0]==='Changed').map(x=>x[1]));
+  if(files[SESSION])texts.push(files[SESSION]);
+  texts.forEach(t=>t.split('\n').forEach(line=>{for(const m of line.matchAll(/`([^`\s]+)`/g)){const path=m[1].replace(/^\.\//,'');if(!/[.\/]/.test(path))continue;
+    const rest=line.slice(m.index+m[0].length),ln=rest.match(/^\s*,?\s*lines?\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
+    out.set(path,{ln,what:rest.replace(/^\s*,?\s*(lines?\s*\d+(\s*[-–]\s*\d+)?)?\s*[:—–-]*\s*/i,'').trim()})}}));return out}
+function onGitHub(path,ln){if(!repo||!tree.has(path))return'';
+  return el('a',{href:repo.url+'/blob/'+encodeURIComponent(repo.branch)+'/'+path.split('/').map(encodeURIComponent).join('/')+(ln?'#L'+ln[1]+(ln[2]?'-L'+ln[2]:''):''),target:'_blank',rel:'noopener',textContent:'See this place on GitHub'})}
+function truth(){const real=changedFiles(),said=claims();
+  return{real,said,quiet:real.filter(x=>!said.has(x)),wrong:[...said.keys()].filter(x=>!real.includes(x)),ok:real.filter(x=>said.has(x))}}
+function truthBox(){const t=truth(),box=el('section',{className:'next',id:'truth'},el('h2',{textContent:'Does the report match the real files?'}));
+  const line=(path,note)=>{const i=t.said.get(path),li=el('li',{},el('b',{textContent:path}),i&&i.ln?' lines '+i.ln[1]+(i.ln[2]?'–'+i.ln[2]:''):'',note||(i&&i.what)?' · '+(note||i.what):'',' ');li.append(onGitHub(path,i&&i.ln));return li};
+  const part=(title,items,note)=>{if(items.length)box.append(el('h3',{textContent:title}),el('ul',{},...items.map(x=>line(x,note))))};
+  if(justStarted&&!t.real.length){box.append(el('p',{textContent:'This page has started watching the files in your project. After your AI’s next session, come back here. You will see which files really changed, next to what your AI says it changed.'}));return box}
+  box.append(el('p',{textContent:'This page looks at your project files itself. It does not rely on what your AI says. Watching since '+new Date(seen.at).toLocaleString()+'.'}));
+  if(!t.real.length&&!t.said.size)box.append(el('p',{textContent:'No code files have changed since then.'}));
+  part('⚠ Changed, but your AI’s report does not mention it',t.quiet,'ask your AI what it did here');
+  part('⚠ Named in the report, but not changed since then',t.wrong,'either it changed before you last checked, or the report is wrong');
+  part('✓ Changed, and explained in the report',t.ok);
+  if(t.quiet.length)box.append(copyBox('Your handoff does not mention these files, but they changed: '+t.quiet.join(', ')+'. For each one, tell me in plain words what you changed and why, then correct the handoff entry so its Where list is complete.','Copy a message asking my AI to explain'));
+  if(t.real.length||t.said.size){box.append(copyBox('Act as an independent reviewer. Do not trust the summary. Read the newest entry in product-knowledge/03-PROJECT-MEMORY/HANDOFF-LOG.md, then read the actual changes in the code (use git diff if available). List every place where the summary and the code disagree, anything changed that the summary leaves out, and anything it claims was tested that you cannot find evidence for. Do not change any file.','Copy a message for a second AI to check the report'));
+    const b=el('button',{className:'quiet',textContent:'I have checked these. Start watching from now'});b.onclick=async()=>{justStarted=false;await watchFromNow();render()};box.append(b)}
+  return box}
+// Decisions and idea text the founder did not make on this page.
+function proposalRows(){const t=parseTable(files[PROP]||'');if(!t)return{t:null,rows:[]};const st=t.head.findIndex(h=>/^Status/i.test(h)),de=t.head.findIndex(h=>/^Decided/i.test(h));return{t,st,de,rows:t.rows.filter(r=>!sample(r))}}
+const meant=status=>/^done$/i.test(status)?'approved':status.toLowerCase();
+function unseen(x=proposalRows()){return x.rows.filter(r=>/^(approved|rejected|done)$/i.test(r[x.st])&&mine.approvals[r[0]]!==meant(r[x.st]))}
+function ideaDiff(){if(mine.idea===null||files[IDEAP]==null||mine.idea===files[IDEAP])return[];
+  const old=parseForm(mine.idea).qs,now=parseForm(files[IDEAP]).qs,out=[];
+  now.forEach(q=>{const o=old.find(x=>x.title===q.title);if(!o||o.answer!==q.answer)out.push({title:q.title,old:o?o.answer:'',now:q.answer})});
+  old.forEach(o=>{if(!now.some(q=>q.title===o.title))out.push({title:o.title,old:o.answer,now:'(question removed)'})});return out}
+function guardBox(){const x=proposalRows(),rows=unseen(x),diff=ideaDiff();if(!rows.length&&!diff.length)return'';
+  const box=el('section',{className:'next',id:'guard'},el('h2',{textContent:'Changed without you, as far as this page can tell'}),el('p',{textContent:'These were not done on this page. If you made them yourself in the file or on GitHub, confirm them. If you did not, undo them and ask your AI why.'}));
+  rows.forEach(r=>{const yes=el('button',{textContent:'Yes, I decided '+r[0]}),no=el('button',{className:'no',textContent:'No, undo '+r[0]});
+    yes.onclick=()=>{mine.approvals[r[0]]=meant(r[x.st]);kv('mine:'+name,mine);render()};
+    no.onclick=()=>{r[x.st]='proposed';r[x.de]='';save(PROP,tableText(x.t));render()};
+    box.append(el('p',{},el('b',{textContent:r[0]+' · '+r[1]}),' is marked “'+r[x.st]+'”.'),yes,no)});
+  if(diff.length){box.append(el('h3',{textContent:'Your idea text is different from what you last saved here'}));
+    diff.forEach(d=>box.append(el('p',{},el('b',{textContent:d.title})),el('pre',{textContent:'Before: '+(d.old||'(empty)')+'\nNow: '+(d.now||'(empty)')})));
+    const keep=el('button',{textContent:'Keep the new idea text'}),back=el('button',{className:'no',textContent:'Put my idea text back'});
+    keep.onclick=()=>{mine.idea=files[IDEAP];kv('mine:'+name,mine);render()};back.onclick=()=>{save(IDEAP,mine.idea);render()};box.append(keep,back)}
+  return box}
+function brief(){const idea=parseForm(files[IDEAP]||'').qs,ans=t=>(idea.find(q=>q.title.startsWith(t))||{}).answer||'(not written yet)',m=parseTable(files[CMAP]||''),last=handoffs()[0];
+  return['Brief for an engineer','','What the product is: '+ans('What am I building'),'Who it is for: '+ans('Who is it for'),'It must never: '+ans('What must it never'),'',
+    ...(repo?['Code: '+repo.url+' (branch '+repo.branch+')','']:[]),'Features and where they live:',
+    ...(m&&m.rows.length?m.rows.map(r=>'- '+r[0]+': '+r[1]+' | Files: '+r[2]+(r[4]?' | Rules: '+r[4]:'')):['- (the context map is empty; ask the AI to fill it in first)']),'',
+    'Latest session'+(last?' ('+last.head+')':'')+':',...(last?last.fields.filter(x=>['Changed','Where','Tested','Not covered','Open problems'].includes(x[0])).map(x=>x[0]+': '+x[1]):['(none recorded yet)']),'',
+    'What I need from you: [write the one thing you want the engineer to do]','When you finish, tell me in plain words what you changed and in which files.'].join('\n')}
 
 // ---------- screens ----------
 function copyBox(text,label){const b=el('button',{className:'quiet',textContent:label||'Copy this message for my AI'});
@@ -128,13 +207,14 @@ function render(){
   ({journey,decide,happened,map})[view](v)}
 function journey(v){
   const state=STAGES.map(s=>s.files.map(progress)),next=state.findIndex(fs=>!fs.every(f=>f.done));
-  v.append(el('h1',{textContent:'From idea to a product that keeps improving'}));
+  v.append(el('h1',{textContent:'From idea to a product that keeps improving'}),guardBox());
+  const t=truth();if(t.quiet.length||t.wrong.length){const b=el('button',{textContent:'See what does not match'});b.onclick=()=>{view='happened';render()};v.append(el('section',{className:'next'},el('h2',{textContent:'Your AI’s last report does not match the real files'}),el('p',{textContent:(t.quiet.length?t.quiet.length+' file(s) changed without being mentioned. ':'')+(t.wrong.length?t.wrong.length+' file(s) were named but did not change.':'')}),b))}
   if(next>=0){const s=STAGES[next],box=el('section',{className:'next'},el('h2',{textContent:'Your next step: '+(next+1)+' · '+s.t}),el('p',{textContent:s.what}));
-    if(s.who==='ai')box.append(el('p',{className:'hint',textContent:'Your AI does this one. Copy the message, paste it into your AI coding assistant, then come back and press Refresh.'}),copyBox(s.ask));
+    if(s.who==='ai')box.append(el('p',{className:'hint',textContent:'Your AI does this one. Copy the message, paste it into your AI coding assistant, then come back and press Refresh.'}),copyBox(s.ask),el('p',{className:'hint',textContent:'At any point you can also just say: “Read AGENTS.md and continue with my next step.”'}));
     else{const go=el('button',{textContent:'Fill this in now'});go.onclick=()=>{open=next;render()};box.append(go)}
     v.append(box)}
   if(reviewDue()&&state[0].every(f=>f.done))v.append(el('section',{},el('h2',{textContent:'An improvement review is due'}),el('p',{textContent:'Ask your AI to look for ways to make your product safer, faster and more useful. It may only propose. You approve.'}),copyBox(REVIEW)));
-  STAGES.forEach((s,i)=>{const done=state[i].every(f=>f.done);
+  STAGES.forEach((s,i)=>{const done=state[i].every(f=>f.done);if(PHASES[i])v.append(el('h2',{textContent:PHASES[i]}));
     const b=el('button',{className:'stage'},el('span',{className:'num',textContent:String(i+1)}),el('span',{},el('b',{textContent:s.t}),el('br'),el('span',{className:'chip '+s.who,textContent:WHO[s.who]}),' ',el('span',{className:'hint',textContent:s.what})),el('span',{className:'chip '+(done?'ok':'todo'),textContent:done?'Done':state[i].map(f=>f.label).join(' · ')}));
     b.onclick=()=>{open=i;render()};v.append(b)})}
 function stageView(v,s,i){
@@ -148,9 +228,11 @@ function fileView(f){
   if(f.kind==='form')formView(box,f,text);else if(f.kind==='table'&&parseTable(text))tableView(box,f,text);else textView(box,f,text);
   return box}
 function formView(box,f,text){const form=parseForm(text);
+  const more=el('details',{},el('summary',{textContent:'More about my idea (optional: your AI can draft these for you to correct)'}));
   form.qs.forEach((q,n)=>{const id='q'+n,ta=el('textarea',{id,value:q.answer,autocomplete:'off'});
-    ta.onchange=async()=>{q.answer=ta.value.trim();await save(f.p,formText(form))};
-    box.append(el('label',{htmlFor:id,textContent:q.title}),...q.hint.map(h=>el('p',{className:'hint',textContent:h.replace(/^>\s?/,'')})),ta)})}
+    ta.onchange=()=>{q.answer=ta.value.trim();const text=formText(form);if(f.p===IDEAP&&!ro){mine.idea=text;kv('mine:'+name,mine)}save(f.p,text)};
+    (optional(q)?more:box).append(el('label',{htmlFor:id,textContent:q.title}),...q.hint.map(h=>el('p',{className:'hint',textContent:h.replace(/^>\s?(Optional\.\s*)?/,'')})),ta)});
+  if(form.qs.some(optional)){more.open=form.qs.some(q=>optional(q)&&q.answer);box.append(more)}}
 function tableView(box,f,text){const t=parseTable(text),status=t.head.findIndex(h=>/^Status/i.test(h)),decided=t.head.findIndex(h=>/^Decided/i.test(h));
   const write=redraw=>{const done=save(f.p,tableText(t));if(redraw)render();return done};
   box.prepend(el('pre',{className:'hint',textContent:t.pre.replace(/^#.*$/m,'').replace(/^> ?/gm,'').trim()}));
@@ -164,7 +246,8 @@ function tableView(box,f,text){const t=parseTable(text),status=t.head.findIndex(
     t.head.forEach((h,c)=>{const id=f.p+n+'-'+c,inp=el(r[c].length>60||r[c].includes('\n')?'textarea':'input',{id,value:r[c],autocomplete:'off'});
       if(f.proposals&&(c===status||c===decided))inp.readOnly=true;
       inp.onchange=()=>{r[c]=inp.value;write()};card.append(el('label',{htmlFor:id,textContent:(f.id?r[0]+' · ':'')+h}),inp)});
-    if(f.proposals){const set=value=>{r[status]=value;r[decided]=value==='proposed'?'':TODAY+' by the founder';write(true)};
+    if(f.proposals){const set=value=>{const before=mine.approvals[r[0]];if(value==='proposed')delete mine.approvals[r[0]];else mine.approvals[r[0]]=value;r[status]=value;r[decided]=value==='proposed'?'':TODAY+' by the founder';
+      write(true).then(ok=>{if(!ok){if(before)mine.approvals[r[0]]=before;else delete mine.approvals[r[0]]}kv('mine:'+name,mine)})};
       if(/^proposed$/i.test(r[status])){const yes=el('button',{textContent:'Approve '+r[0]}),no=el('button',{className:'no',textContent:'Reject '+r[0]});yes.onclick=()=>set('approved');no.onclick=()=>set('rejected');card.append(yes,no)}
       else if(/^(approved|rejected)$/i.test(r[status])){const undo=el('button',{className:'quiet',textContent:'Undo my decision on '+r[0]});undo.onclick=()=>set('proposed');card.append(undo)}}
     const del=el('button',{className:'quiet',textContent:'Remove'});del.onclick=()=>{if(confirm('Remove this entry?')){t.rows.splice(n,1);write(true)}};card.append(del);box.append(card)})}
@@ -172,17 +255,18 @@ function textView(box,f,text){const pre=el('pre',{textContent:text}),ta=el('text
   ta.style.minHeight='320px';ta.setAttribute('aria-label','Edit product-knowledge/'+f.p);
   edit.onclick=async()=>{if(ta.hidden){ta.hidden=false;pre.hidden=true;edit.textContent='Save my changes'}else if(await save(f.p,ta.value))render()};
   box.append(pre,ta,edit)}
-function decide(v){v.append(el('h1',{textContent:'Waiting for me'}));
+function decide(v){v.append(el('h1',{textContent:'Waiting for me'}),guardBox());
   const last=handoffs()[0],need=last&&last.fields.find(x=>x[0]==='Decision needed');
   v.append(el('section',{},el('h2',{textContent:'The decision your AI is waiting for'}),el('pre',{textContent:need&&need[1].trim()?need[1]:'Nothing is waiting from the last session.'})));
   if(files['04-CHECKS/OPEN-ISSUES.md'])v.append(el('section',{},el('h2',{textContent:'What the automatic checks found'}),el('pre',{textContent:files['04-CHECKS/OPEN-ISSUES.md'].replace(/<!--.*?-->\n?/s,'')})));
   v.append(el('h2',{textContent:'Improvement proposals'}),el('p',{textContent:'Your AI may only build a proposal after you approve it here.'}));
   const f=STAGES.at(-1).files[1];v.append(fileView(f));
   v.append(el('section',{},el('h2',{textContent:'Ask for new ideas'}),copyBox(REVIEW)))}
-function happened(v){v.append(el('h1',{textContent:'What happened'}));
+function happened(v){v.append(el('h1',{textContent:'What happened'}),truthBox());
   if(files.pro)v.append(el('p',{},'You have FounderLoop Pro. ',el('a',{href:'MY-PRODUCT.html',textContent:'Open the full evidence report'}),'.'));
   if(files['03-PROJECT-MEMORY/SESSION-HANDOFF.md'])v.append(el('section',{},el('h2',{textContent:'Latest recorded session'}),el('pre',{textContent:files['03-PROJECT-MEMORY/SESSION-HANDOFF.md'].replace(/<!--.*?-->\n?/s,'')})));
   const list=handoffs();if(!list.length&&!files['03-PROJECT-MEMORY/SESSION-HANDOFF.md'])v.append(el('section',{},el('p',{textContent:'No sessions recorded yet. After your AI works on the project, its notes appear here.'})));
+  v.append(el('section',{},el('h2',{textContent:'Working with an engineer?'}),el('p',{textContent:'This brief tells them what the product is, where each feature lives in the code, and what is still open.'}),copyBox(brief(),'Copy a brief for an engineer')));
   list.forEach(h=>{const s=el('section',{},el('h2',{textContent:h.head}));h.fields.forEach(([k,val])=>s.append(el('h3',{textContent:k}),el('pre',{textContent:val})));v.append(s)})}
 function map(v){v.append(el('h1',{textContent:'Map of my product'}),el('p',{textContent:'Each feature, the files that make it work, and the examples and decisions tied to it. Your AI reads this first so it opens the right files.'}));
   v.append(fileView({p:'03-PROJECT-MEMORY/CONTEXT-MAP.md',kind:'table'}));
@@ -191,8 +275,12 @@ function map(v){v.append(el('h1',{textContent:'Map of my product'}),el('p',{text
 // ---------- start ----------
 document.querySelectorAll('nav [data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;open=null;render()});
 $('refresh').onclick=()=>load().then(()=>say('Reloaded from your project folder.'));
-addEventListener('focus',()=>{if(root&&!document.querySelector('textarea:focus,input:focus'))load()});
-if(!window.showDirectoryPicker){$('unsupported').hidden=false;$('connect').hidden=true}
+addEventListener('focus',()=>{if(root&&!ro&&!document.querySelector('textarea:focus,input:focus'))load()});
+if(!window.showDirectoryPicker){$('unsupported').hidden=false;$('connect').hidden=true;$('viewonly').hidden=false;
+  $('pick').onchange=async e=>{const list=[...e.target.files];if(!list.length)return;
+    ro=new Map(list.map(f=>[f.webkitRelativePath.split('/').slice(1).join('/'),f]));name=list[0].webkitRelativePath.split('/')[0];
+    if(![...ro.keys()].some(p=>p.startsWith(K))){ro=null;say('That folder has no “product-knowledge” folder inside. Choose the top folder of your project.');return}
+    $('where').textContent='Project: '+name+' (view only)';$('welcome').hidden=true;$('app').hidden=false;await load();say('View only. To save changes, open this page in Chrome or Edge.')}}
 else{$('connect').onclick=async()=>{try{await use(await showDirectoryPicker({mode:'readwrite'}),true)}catch(e){if(e.name!=='AbortError')say('Could not open that folder: '+e.message)}};
   recall().then(async h=>{if(!h)return;if(!await use(h,false)){$('reconnect').hidden=false;$('reconnect').onclick=()=>use(h,true)}})}
 </script></html>

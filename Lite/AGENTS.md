@@ -19,6 +19,18 @@ understand. These rules apply to every session.
 3. In two or three plain sentences, tell the founder what was done last time,
    what is still open, and what decision is waiting for them.
 
+## When the founder says "continue" or "next step"
+
+Find the first unfinished step in this order and do it: the idea (`01-MY-IDEA/IDEA.md`),
+the plan files in `02-PLAN/`, the examples, the next open request in `REQUESTS.md`,
+`HOW-MY-APP-WORKS.md` and the context map, `SAFETY.md`, `LAUNCH.md`, then an improvement
+review. Say which step you are on before you start.
+
+Do not make the founder write more than they have to. Once the first three idea
+questions are answered, draft the remaining answers and the plan yourself, mark each
+guess as **assumption**, and ask them to correct it. Drafts of their idea go in your
+message, not in `IDEA.md`, until they agree.
+
 ## Before you build anything
 
 - Restate the request in one sentence and ask the founder to confirm it.
@@ -73,6 +85,8 @@ Add a new entry at the TOP of `03-PROJECT-MEMORY/HANDOFF-LOG.md` in exactly this
 ### YYYY-MM-DD · <your tool name>
 Goal: what the founder wanted
 Changed: what you changed, in plain words
+Where: one line per file you changed, written like this:
+- `path/to/file.py` lines 10-42: what this part does, in plain words
 Why: the reason
 Tested: what you actually tried and what you saw (or "not tested")
 Not covered: what you did not or could not check
@@ -80,6 +94,12 @@ Open problems: anything unresolved
 Decision needed: the question the founder must answer next
 Next step: what the next session should do first
 ```
+
+List every file you changed under `Where`, with its path in backticks. The founder's
+notebook page watches the real files, and the GitHub check reads the real change. Both
+compare them with your list and tell the founder about any file you changed without
+saying so, and any file you named that did not change. Describe each part so that a
+person who cannot read code could tell an engineer exactly where to look.
 
 Then update the result column in `04-CHECKS/EXAMPLES.md` and record any decision in
 `DECISIONS.md`. Finish by showing the founder the new handoff entry.
