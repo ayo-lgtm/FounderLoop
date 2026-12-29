@@ -66,7 +66,7 @@ function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.is
 function save(msg){try{const text=JSON.stringify(db);localStorage.setItem(KEY,text);copies=copies.then(()=>second(text));if(msg)say(msg)}catch(e){say('Could not save in this browser. Download a backup.')}}
 // A second copy in another browser store. Browsers sometimes drop the first one for pages opened as local files.
 function second(text){return new Promise(ok=>{try{const r=indexedDB.open('founderloop-notebook',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>ok(null);
-  r.onsuccess=()=>{try{const st=r.result.transaction('kv',text===undefined?'readonly':'readwrite').objectStore('kv'),q=text===undefined?st.get(KEY):st.put(text,KEY);q.onsuccess=()=>ok(text===undefined?q.result||null:text);q.onerror=()=>ok(null)}catch(e){ok(null)}}}catch(e){ok(null)}})}
+  r.onsuccess=()=>{try{const tx=r.result.transaction('kv',text===undefined?'readonly':'readwrite'),st=tx.objectStore('kv'),q=text===undefined?st.get(KEY):st.put(text,KEY);tx.oncomplete=()=>ok(text===undefined?q.result||null:text);tx.onerror=tx.onabort=()=>ok(null)}catch(e){ok(null)}}}catch(e){ok(null)}})}
 function fill(){document.querySelectorAll('[data-field]').forEach(i=>i.value=db.fields[i.id]||'')}
 function say(t){$('status').textContent=t}
 function today(){return new Date().toISOString().slice(0,10)}

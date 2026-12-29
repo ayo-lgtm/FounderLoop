@@ -88,9 +88,11 @@ with sync_playwright() as pw:
         p.locator('#paste').fill('<img src=x onerror=alert(1)>')
         p.locator('#add-handoff').click()
         assert 'Missing:' in p.locator('#status').inner_text() and p.locator('.entry img').count() == 0
+        p.evaluate('copies')  # a person never reloads within milliseconds of a click
         p.reload()
         p.wait_for_function("document.getElementById('what').value === 'A booking page for a yoga studio'", timeout=5000)
         # If the browser drops its main store, the notebook comes back from the second copy.
+        p.evaluate('copies')  # wait until the second copy is on disk
         p.evaluate("localStorage.removeItem('founderloop-notebook-v1')"); p.reload()
         p.wait_for_function("document.querySelectorAll('#handoffs .entry').length === 2 && document.getElementById('what').value === 'A booking page for a yoga studio'", timeout=5000)
         fits()
