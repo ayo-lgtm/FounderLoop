@@ -172,7 +172,7 @@ def main():
                 a, b = (int(m[2]), int(m[3] or m[2])) if spans else (0, 0)
                 if spans and not any(x <= b + 3 and y >= a - 3 for x, y in spans):
                     where = ', '.join(f'{x}-{y}' if y > x else str(x) for x, y in spans[:6])
-                    check.append(f'The handoff note points to lines {a}-{b} of `{path}`, but the change is at lines {where}. Ask your AI to correct the note.')
+                    check.append(f'The handoff note points to lines {a}-{b} of `{path}`, but the change is at line(s) {where}. Ask your AI to correct the note.')
 
     now = at(head, 'AGENTS.md')
     if 'FounderLoop:start' in at(base, 'AGENTS.md') and 'FounderLoop:start' not in now:

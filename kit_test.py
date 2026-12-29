@@ -211,7 +211,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (s / 'app.py').write_text(''.join(f'x{i} = {i}\n' for i in range(60)), encoding='utf-8'); commit(s, 'app')
     (s / 'app.py').write_text(''.join(f'x{i} = {i * (2 if i == 39 else 1)}\n' for i in range(60)), encoding='utf-8')
     put('HANDOFF-LOG.md', (mem / 'HANDOFF-LOG.md').read_text(encoding='utf-8').replace('### Not started yet', '### 2026-01-04 · T\nWhere:\n- `app.py` lines 1-5: doubles a number\n\n### Not started yet'))
-    check(True, 'points to lines 1-5 of `app.py`, but the change is at lines 40')
+    check(True, 'points to lines 1-5 of `app.py`, but the change is at line(s) 40')
     print('PASS signed approvals: forged, reworded, replayed, swapped-key and edited-check changes are refused')
 
     # 6. Pro writes the code map, and a founder's approval does not expire test results.
