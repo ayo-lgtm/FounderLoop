@@ -23,12 +23,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: python make_example.py
+      - run: python kit_test.py
       - run: python .product-framework/graph_test.py
-        working-directory: Template
+        working-directory: Pro
       - run: python .product-framework/meaning_test.py
-        working-directory: Template
+        working-directory: Pro
       - run: python .product-framework/selftest.py
-        working-directory: Template
+        working-directory: Pro
   optional-graph:
     if: github.repository == 'ayo-lgtm/FounderLoop'
     runs-on: ubuntu-latest
@@ -57,7 +58,7 @@ jobs:
           export SPANNERCG_REGISTRY_REPO_ID=ayo-lgtm/fern
           spannercg index --store-source
           export FOUNDER_SPANNERCG=ayo-lgtm/fern
-          python3 "$GITHUB_WORKSPACE/Template/.product-framework/loop.py" spanner ayo-lgtm/fern callers reserve | tee report.txt
+          python3 "$GITHUB_WORKSPACE/Pro/.product-framework/loop.py" spanner ayo-lgtm/fern callers reserve | tee report.txt
           grep -i probe report.txt
   interface:
     runs-on: ubuntu-latest

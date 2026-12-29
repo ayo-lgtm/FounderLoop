@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use or build on FounderLoop, please credit it."
+title: FounderLoop
+type: software
+authors:
+  - family-names: Olabisi
+    given-names: Ayomikun Samson
+repository-code: "https://github.com/ayo-lgtm/FounderLoop"
+license: MIT
+version: "2.1"

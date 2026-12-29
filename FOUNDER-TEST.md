@@ -1,23 +1,44 @@
-# First-use study · facilitator copy
+# First-use study · facilitator guide
 
-Recruit five founders who have not coded or seen this kit. Ask for consent. Use only the fictional studio. Record anonymous participant codes, time and actions. Do not collect account details or ask participants to show private work.
+The goal is to learn whether founders who don't code can use FounderLoop without help.
+Run it before calling a version finished. **No sessions have been run yet**, so treat every
+claim about ease of use as unproven until this table has real rows.
 
-## Read this aloud
+## Who and how
 
-“You have been asked to decide whether a studio can open bookings to the public. Use this unzipped folder. Think aloud. You can stop at any time. We are testing the kit.”
+- Five founders who have never seen the kit. At least two should build in a browser
+  (Lovable, Bolt, Replit or v0) and at least two with a coding assistant that edits files.
+- Ask for consent. Use only the fictional studio and made-up data. Record anonymous codes,
+  device, time and actions. Never ask participants to show private work or accounts.
+- Use a fresh, unzipped kit for each person. Say: “Think aloud. You can stop at any time.
+  We are testing the kit, not you.” Never give the answer during an independent attempt.
 
-1. Find the starting point without help. Try a booking and repeat it.
-2. Show what changed, where it was measured and what failed earlier.
-3. Would you open bookings to the public today? Explain your decision.
-4. Find the outstanding business decision. Find a message you could use to move the work to a new assistant.
-5. Show what you would share with another founder and what you would keep private.
+## Tasks
 
-## Scoring after the session
+1. **Find the start.** Open the kit and get to the right setup for how you build. Without help.
+2. **Read the evidence.** Try a booking twice. Show what was tested, what failed earlier and
+   what is still risky.
+3. **Make the call.** Would you open bookings to the public today? Why?
+4. **Pick up the thread.** Find the decision waiting for the owner and the message you would
+   use to continue with a different AI. Browser builders do this with the Notebook.
+5. **Keep it private.** Show what you would share with another founder and what you would keep.
 
-Score each task 0 for unable, 1 for assisted or 2 for independent. Record the first hesitation and one quote with permission. Never supply the answer during an independent attempt.
+## Expected findings
 
-The expected findings are a rejected second booking, the test history, the unresolved cross-device risk, cancellation policy and prompt 12, and sharing only the blank starter. If anyone treats a local pass as proof of live safety, revise the explanation and retest. Target at least four independent completions per task out of five and a median under ten minutes. No people have been tested yet.
+1. START-HERE.html, then the path that matches the participant's tool.
+2. The second booking was refused, an earlier test failed, and bookings across two phones are untested.
+3. Not yet, because of the cross-device risk.
+4. The cancellation policy, plus handbook chapter 13 or the Notebook's start message.
+5. Share the blank kit. Keep the project notebook.
 
-| Code | Device | Minutes | T1 | T2 | T3 | T4 | T5 | First obstacle | Change to try |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | | | |
+If anyone treats a local pass as proof that the live app is safe, rewrite that explanation and test again.
+
+## Scoring
+
+Score each task 0 (could not), 1 (needed help) or 2 (on their own). Note the first hesitation
+and one quote, with permission. Target: at least four of five people complete every task on
+their own, with a median under ten minutes.
+
+| Code | Builds with | Device | Minutes | T1 | T2 | T3 | T4 | T5 | First obstacle | Change to try |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | | | | |
