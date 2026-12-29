@@ -44,8 +44,13 @@ uploaded, and there is no account.
   are true. The page watches your project's files itself. It lists files that changed
   without being mentioned, and files the report names that did not change. Each explained
   change links to that place on GitHub. A button builds a brief you can hand to an engineer.
-- **Changed without you:** the page keeps its own record of what you approved and what you
-  wrote as your idea. An approval or idea change it did not see you make is shown with an
+- **Is the description right?** The page shows the exact lines that changed next to what your
+  AI said about them, and warns when the report points to the wrong lines. It also prepares a
+  message with only the real changes. A different AI describes them without seeing the first
+  report, and you compare the two side by side.
+- **Signed approvals:** when you press Approve, the page signs your decision with a key only
+  your browser holds. An AI can type "approved", but it cannot sign. Unsigned approvals,
+  proposals reworded after you approved them, and changes to your idea are shown with an
   undo button.
 - **Map:** each feature, its files, and the examples and decisions tied to it. Assistants read
   this first so they open the right files. Pro also builds a code map automatically.
@@ -54,9 +59,24 @@ The same files can be edited by hand or on github.com. Each one starts with a li
 who fills it in.
 
 What the truth check can and cannot do: it proves which files changed and catches a report
-that leaves some out or names ones that did not change. It cannot read code to confirm that
-a sentence describes it correctly. For that, use your examples (expected result against
-what really happened), the "second AI" message on the page, or Pro's tests.
+that leaves some out, names ones that did not change or points to the wrong lines. No tool can
+prove that a sentence describes code correctly. The blind second opinion is good evidence, not
+proof. For money, logins and private data, also try your own examples or use Pro's tests.
+
+### Turn approvals into a lock on GitHub
+
+1. Install the check with `--github` and put it on your main branch.
+2. Approve or reject one proposal in `MY-NOTEBOOK.html` and put that on GitHub too. The check
+   shows a code. Merge only if the page shows the same code under "Your approval key".
+3. On github.com open your repository, then Settings, Rules, Rulesets, New branch ruleset.
+   Choose your default branch, tick "Require a pull request before merging" and "Require
+   status checks to pass", and add `plan-check`. Private repositories need a paid GitHub plan
+   for this step. Without it the check still shows red, but does not stop a merge.
+
+From then on GitHub refuses approvals you did not sign. The lock is on GitHub: an AI can still
+build unapproved work on your computer, and an AI that you let control your browser or your
+GitHub settings could act as you. If you lose the key (cleared browser data, new computer),
+make a new one on the page, approve again, and confirm the new code once on GitHub.
 
 A file cannot wake an AI up. For improvements to happen regularly, something has to start a
 session: you, a scheduled task in your AI tool, or the weekly GitHub reminder.

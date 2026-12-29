@@ -159,9 +159,15 @@ variable to disable. `graph_test.py` runs a simulated CLI check.
   Access API (Chrome and Edge on desktop). It makes no network requests.
 - The page keeps a snapshot of every project file's size and modification time in the
   browser's IndexedDB, outside the project folder, and compares it with the paths named in
-  backticks in the handoff. It keeps the founder's approvals and idea text there too, and
-  flags differences. Clearing browser data resets these records. Skipped folders include
-  `.git`, `node_modules`, build output and virtual environments; the scan stops at 5,000 files.
+  backticks in the handoff. Skipped folders include `.git`, `node_modules`, build output and
+  virtual environments; the scan stops at 5,000 files.
+- It also keeps a copy of each text file up to 300 KB (30 MB in total) in IndexedDB to show
+  exact line changes. Files that usually hold secrets (`.env*`, keys, credentials) are never
+  copied or shown, and values that look like secrets are hidden in the blind-review message.
+- Approvals use ECDSA P-256 with SHA-256. The private key is a non-extractable WebCrypto key in
+  IndexedDB. `APPROVAL-KEY.json` holds the public key, and `APPROVALS.jsonl` holds one signed
+  line per decision: proposal ID, decision, time, and a hash of the first five columns.
+  The newest valid line for an ID wins, so an undone approval cannot be replayed.
 - The GitHub check applies the same comparison to a pull request's real diff.
 - `03-PROJECT-MEMORY/CODE-MAP.md` is generated on every sync from the import graph and
   `requirements.json`: each feature's code, tests and dependencies, and each file's users.
@@ -169,11 +175,15 @@ variable to disable. `graph_test.py` runs a simulated CLI check.
   founder's approval does not force a retest. Any other notebook change still does.
 - `install.py --github` adds `.github/workflows/founderloop.yml` and
   `.github/founderloop/plan_check.py`. On a pull request the check fails when code changed
-  without a handoff note, when a proposal is marked done without having been approved, or
-  when the FounderLoop rules were removed. It warns about newly approved proposals, removed
-  founder notes and untried examples. The script is read from the default branch, so a pull
-  request cannot weaken its own check. It reads notes and file names, not behaviour, and
-  it cannot tell who typed an approval. For that, use the signed review above.
+  without a handoff note, when the note's file list is missing, incomplete or untrue, or when
+  the FounderLoop rules were removed. It warns about wrong line numbers, removed founder notes
+  and untried examples.
+- Once `APPROVAL-KEY.json` is on the main branch, the check also fails on a proposal marked
+  approved or done without a valid signature, on a replaced or removed key, and on edits to
+  `MY-NOTEBOOK.html` or the check itself. Before that, it only warns about new approvals.
+- The workflow uses `pull_request_target`, so the workflow, the script and the key all come from
+  the main branch. It fetches the pull request only as Git data and never runs code from it. Do
+  not add steps that check out, build or test the pull request to this workflow.
 
 ## Upgrading
 

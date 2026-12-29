@@ -3,7 +3,7 @@
 Run from the kit root:  python kit_test.py
 """
 from pathlib import Path as P
-import re, subprocess as sp, sys, tempfile
+import base64, hashlib, importlib.util, json, re, subprocess as sp, sys, tempfile
 
 KIT = P(__file__).resolve().parent
 
@@ -154,6 +154,65 @@ with tempfile.TemporaryDirectory() as tmp:
     out = plan(False)
     assert 'rules were removed' in out and 'Make sure that was you' in out
     print('PASS GitHub check installs on request and flags missing or untrue handoffs, unapproved work and removed rules')
+
+    # 5b. Signed approvals: once the key is on the main line, only the founder's signature counts.
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location('plan_check', KIT / 'GitHub/.github/founderloop/plan_check.py')
+    pc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pc)
+    b64 = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip('=')
+    def pair(secret):
+        x, y = pc.times(secret, pc.G)
+        return json.dumps({'x': b64(x.to_bytes(32, 'big')), 'y': b64(y.to_bytes(32, 'big'))})
+    def entry(secret, cells, decision, at):
+        e = {'id': cells[0], 'decision': decision, 'at': at, 'wording': pc.wording(cells)}
+        z, k = int.from_bytes(hashlib.sha256(pc.message(e)).digest(), 'big'), 987654321 + len(at + decision)
+        r = pc.times(k, pc.G)[0] % pc.ORDER
+        e['sig'] = b64(r.to_bytes(32, 'big') + (pow(k, -1, pc.ORDER) * (z + r * secret) % pc.ORDER).to_bytes(32, 'big'))
+        return json.dumps(e) + '\n'
+    me, thief = 123456789123456789, 555555555555
+    s = tmp / 'signed'
+    install(s, '--github')
+    mem = s / 'product-knowledge/03-PROJECT-MEMORY'
+    put = lambda name, text: (mem / name).write_text(text, encoding='utf-8')
+    head = (mem / 'PROPOSALS.md').read_text(encoding='utf-8')
+    row = lambda pid, status, words='Add a cache': f'| {pid} | {words} | Faster \\| cheaper | Low | Review | {status} | |'
+    table = lambda *r: put('PROPOSALS.md', head.replace(blank, '\n'.join(r)))
+    cells = lambda pid, words='Add a cache': pc.rows(row(pid, 'x', words))[pid]
+    commit(s, 'start')
+    def check(ok, *want, back=True):
+        commit(s, 'change')
+        out = run(sys.executable, '.github/founderloop/plan_check.py', 'HEAD~1', 'HEAD', cwd=s, ok=ok)
+        for w in want:
+            assert w in out, (w, out)
+        if back:
+            git(s, 'reset', '-q', '--hard', 'HEAD~1')
+        return out
+    put('APPROVAL-KEY.json', pair(me)); table(row('P-1', 'proposed'), row('P-2', 'rejected'))
+    put('APPROVALS.jsonl', entry(me, cells('P-2'), 'rejected', '2026-01-01T00:00:00Z'))
+    check(True, 'turns on signed approvals with key ' + pc.fingerprint(pc.read_key(pair(me))), back=False)
+    log0 = (mem / 'APPROVALS.jsonl').read_text(encoding='utf-8')
+    table(row('P-1', 'approved'), row('P-2', 'rejected')); check(False, 'does not carry your signature')
+    table(row('P-1', 'done'), row('P-2', 'rejected')); check(False, 'does not carry your signature')
+    table(row('P-1', 'proposed'), row('P-2', 'proposed')); check(False, 'P-2 ("Add a cache") is marked proposed')
+    table(row('P-1', 'approved'), row('P-2', 'rejected')); put('APPROVALS.jsonl', log0 + entry(thief, cells('P-1'), 'approved', '2026-01-02T00:00:00Z')); check(False, 'does not carry your signature')
+    yes = entry(me, cells('P-1'), 'approved', '2026-01-02T00:00:00Z')
+    table(row('P-1', 'approved', 'Sell the data'), row('P-2', 'rejected')); put('APPROVALS.jsonl', log0 + yes); check(False, 'was reworded after you approved it')
+    table(row('P-1', 'done'), row('P-2', 'rejected')); put('APPROVALS.jsonl', log0 + yes); check(True, 'Signed by you: P-1')
+    table(row('P-1', 'proposed'), row('P-1', 'approved'), row('P-2', 'rejected')); check(False, 'same ID twice')
+    put('APPROVAL-KEY.json', pair(thief)); check(False, 'approval key was replaced')
+    (mem / 'APPROVAL-KEY.json').unlink(); check(False, 'approval key was removed')
+    (s / 'MY-NOTEBOOK.html').write_text('fake', encoding='utf-8'); check(False, 'the page that signs your approvals')
+    (s / '.github/founderloop/plan_check.py').open('a', encoding='utf-8').write('\n# x\n'); check(False, 'edits the FounderLoop check itself')
+    # An undone approval stays undone, even when the change deletes the line that undid it.
+    table(row('P-1', 'proposed'), row('P-2', 'rejected')); put('APPROVALS.jsonl', log0 + yes + entry(me, cells('P-1'), 'proposed', '2026-01-03T00:00:00Z')); check(True, back=False)
+    table(row('P-1', 'approved'), row('P-2', 'rejected')); put('APPROVALS.jsonl', log0 + yes); check(False, 'does not carry your signature')
+    # A handoff that points to the wrong lines is noticed.
+    (s / 'app.py').write_text(''.join(f'x{i} = {i}\n' for i in range(60)), encoding='utf-8'); commit(s, 'app')
+    (s / 'app.py').write_text(''.join(f'x{i} = {i * (2 if i == 39 else 1)}\n' for i in range(60)), encoding='utf-8')
+    put('HANDOFF-LOG.md', (mem / 'HANDOFF-LOG.md').read_text(encoding='utf-8').replace('### Not started yet', '### 2026-01-04 · T\nWhere:\n- `app.py` lines 1-5: doubles a number\n\n### Not started yet'))
+    check(True, 'points to lines 1-5 of `app.py`, but the change is at lines 40')
+    print('PASS signed approvals: forged, reworded, replayed, swapped-key and edited-check changes are refused')
 
     # 6. Pro writes the code map, and a founder's approval does not expire test results.
     codemap = (b / 'product-knowledge/03-PROJECT-MEMORY/CODE-MAP.md').read_text(encoding='utf-8')

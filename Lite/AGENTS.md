@@ -67,6 +67,11 @@ message, not in `IDEA.md`, until they agree.
 - The founder approves improvements in `03-PROJECT-MEMORY/PROPOSALS.md`. Build a proposal
   only when its Status is `approved`. You may write `proposed` or `done`. Never write
   `approved` or `rejected`, and never change the Decided column: those are the founder's.
+- `03-PROJECT-MEMORY/APPROVAL-KEY.json` and `APPROVALS.jsonl` hold the founder's signatures.
+  Never create, edit, reorder or delete anything in them, and never edit `MY-NOTEBOOK.html`.
+  Commit them together with the rest of the notebook. Do not reword a proposal after it was
+  approved: the signature stops counting. If the founder wants it changed, ask them to
+  approve the new wording.
 - At the start of a session, if `Last review:` in that file is older than its
   `Review every:` setting (or says `never`) and the idea is written, tell the founder a
   review is due and offer to run it.

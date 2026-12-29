@@ -18,7 +18,7 @@ G=K/'04-CHECKS/FEATURE-REPORT.md'
 X=S/'graph.json'
 W=M/'CODE-MAP.md'
 outputs=[X,A,B,C,D,V,F,G,W,M/'SESSION-HANDOFF.md',M/'CHANGELOG.md']
-FOUNDER_NOTES={'product-knowledge/01-MY-IDEA/REQUESTS.md','product-knowledge/01-MY-IDEA/FEEDBACK.md','product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md'}
+FOUNDER_NOTES={'product-knowledge/01-MY-IDEA/REQUESTS.md','product-knowledge/01-MY-IDEA/FEEDBACK.md','product-knowledge/03-PROJECT-MEMORY/PROPOSALS.md','product-knowledge/03-PROJECT-MEMORY/APPROVALS.jsonl','product-knowledge/03-PROJECT-MEMORY/APPROVAL-KEY.json'}
 IDEA='product-knowledge/01-MY-IDEA/IDEA.md'
 DRIVERS={'.py','.js','.mjs','.cjs','.ts','.mts','.cts'}
 def need(ok,msg):

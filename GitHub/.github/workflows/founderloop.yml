@@ -3,7 +3,9 @@
 # 2. Once a week, opens a reminder to run an improvement review.
 name: FounderLoop
 on:
-  pull_request:
+  # "target" makes GitHub use the main branch's copy of this file, so a change cannot rewrite
+  # or skip its own check. The jobs below only read the change. They never run code from it.
+  pull_request_target:
   schedule:
     - cron: '17 9 * * 1' # Mondays, 09:17 UTC
   workflow_dispatch:
@@ -11,26 +13,27 @@ permissions:
   contents: read
 jobs:
   plan-check:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request_target'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Get the main branch
+        uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # The script comes from the main branch, so a change cannot rewrite its own check.
-      - name: Take the check from the main branch
-        env:
-          MAIN: ${{ github.event.repository.default_branch }}
-        run: git show "origin/$MAIN:.github/founderloop/plan_check.py" > "$RUNNER_TEMP/plan_check.py" || cp .github/founderloop/plan_check.py "$RUNNER_TEMP/plan_check.py"
       - name: Compare this change with the founder's notebook
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: python "$RUNNER_TEMP/plan_check.py" "$BASE"
+          CHANGE: ${{ github.event.pull_request.head.sha }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --quiet origin "refs/pull/$NUMBER/head"
+          python .github/founderloop/plan_check.py "$BASE" "$CHANGE"
   improvement-reminder:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
     permissions:
       issues: write

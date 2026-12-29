@@ -2,11 +2,13 @@
 
 Needs Playwright for Python with Chromium. Set CHROMIUM_PATH to use an existing browser binary.
 """
-import os
+import importlib.util, os, sys
 from pathlib import Path as P
 from playwright.sync_api import sync_playwright
 
 ROOT = P(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location('plan_check', ROOT/'GitHub/.github/founderloop/plan_check.py')
+plan_check = importlib.util.module_from_spec(spec); sys.dont_write_bytecode = True; spec.loader.exec_module(plan_check)
 url = lambda name: (ROOT / name).as_uri()
 
 import functools, http.server, json, threading
@@ -115,6 +117,16 @@ with sync_playwright() as pw:
         p.get_by_role('button',name='Undo my decision on P-1').wait_for(); p.evaluate('queue')
         now=p.evaluate(f"__read('{prop}')")
         assert '| approved | 20' in now and 'by the founder' in now and 'Stops abuse \\| spam' in now and 'Last review: never' in now, now
+        # The approval is signed in the browser, and the GitHub check accepts it. Forgeries fail.
+        signs=lambda:(p.evaluate("__read('product-knowledge/03-PROJECT-MEMORY/APPROVAL-KEY.json')"),p.evaluate("__read('product-knowledge/03-PROJECT-MEMORY/APPROVALS.jsonl')"))
+        p.get_by_text('✓ Signed by you on').wait_for()
+        keyfile,entries=signs(); pub=plan_check.read_key(keyfile); entry=json.loads(entries); cell=plan_check.rows(now)['P-1']
+        good=plan_check.decisions(pub,entries)
+        assert good['P-1']['decision']=='approved' and good['P-1']['wording']==plan_check.wording(cell)
+        assert plan_check.fingerprint(pub) in p.locator('#key').inner_text()
+        for change in ({'id':'P-9'},{'decision':'rejected'},{'at':'2099-01-01'},{'wording':'0'*64},{'sig':'A'*86},{'sig':None}):
+            assert not plan_check.decisions(pub,json.dumps({**entry,**change})), change
+        assert p.evaluate("kv('key:'+name).then(k=>k.secret.extractable)") is False
         # conflict: file changes on disk while page holds old copy
         p.evaluate("([a,b])=>__write(a,b)",[prop,now.replace('Add rate limiting','Add limits')])
         p.get_by_role('button',name='Undo my decision on P-1').click()
@@ -142,6 +154,23 @@ with sync_playwright() as pw:
         quiet,wrong,ok=(box.index(x) for x in ('does not mention it','not changed since then','explained in the report'))
         assert 'REQUESTS.md' not in box  # notebook files are not code and are never reported as missing changes
         assert quiet<box.index('hidden.py')<wrong<box.index('ghost.py')<ok<box.index('app.py') and 'node_modules' not in box and 'says hello to the visitor' in box, box
+        # Exact changed lines, a report that points to the wrong lines, and hidden secrets.
+        put('app.py',''.join(f'line {i}\n' for i in range(1,61))); put('.env','KEY=topsecretvalue\n'); p.locator('#refresh').click(); p.evaluate('queue')
+        p.evaluate("watchFromNow()"); assert p.evaluate("'app.py' in copies && !('.env' in copies)")
+        put('app.py',''.join('api_key = "abcdef123456"\n' if i==40 else f'line {i}\n' for i in range(1,61))); put('.env','KEY=othersecretvalue\n'); put('hidden.py','x = 2\n')
+        p.locator('#refresh').click(); p.evaluate('queue')
+        li=p.locator('#truth li',has_text='app.py').last
+        assert 'the change is at lines 40.' in li.inner_text(), li.inner_text()
+        li.locator('summary').click(); assert '1 line(s) added, 1 removed' in li.inner_text() and '- line 40' in li.inner_text() and '+ 40 api_key' in li.inner_text() and 'line 20' not in li.inner_text()
+        assert 'topsecret' not in p.locator('#view').inner_text() and 'othersecret' not in p.locator('#view').inner_text()
+        # Blind second opinion: real changes only, no report, no secrets; then compared side by side.
+        p.get_by_role('button',name='1. Copy the changes for a different AI').click(); msg=clipboard()
+        assert '- line 40' in msg and '[hidden]' in msg and 'abcdef123456' not in msg and 'says hello' not in msg and '.env' in msg and 'secretvalue' not in msg, msg
+        p.get_by_label('2. Paste what the other AI answered').fill('It stores a key. <b>x</b>'); p.get_by_label('2. Paste what the other AI answered').blur()
+        p.get_by_role('button',name='They do not match').click()
+        p.get_by_role('button',name='Copy a message asking my AI to settle it').click()
+        assert 'It stores a key.' in clipboard() and 'says hello to the visitor' in clipboard() and p.locator('#blind b b').count()==0
+        fits()
         assert p.locator('#truth a').last.get_attribute('href')=='https://github.com/acme/shop/blob/main/app.py#L1-L3'
         p.get_by_role('button',name='Copy a message asking my AI to explain').click()
         assert 'hidden.py' in clipboard() and 'app.py' not in clipboard()
@@ -160,12 +189,21 @@ with sync_playwright() as pw:
         p.locator('#refresh').click(); p.evaluate('queue')
         p.get_by_role('button',name='Waiting for me').click()
         guard=p.locator('#guard').inner_text()
-        assert 'P-2 · Sell user data' in guard and 'Before: My clients' in guard and 'Now: Everyone on earth' in guard and 'P-1' not in guard, guard
-        p.get_by_role('button',name='No, undo P-2').click(); p.evaluate('queue')
+        assert 'P-2 · Sell user data' in guard and 'Before: My clients' in guard and 'Now: Everyone on earth' in guard and 'P-1 · Add limits was reworded after you decided' in guard, guard
+        p.get_by_role('button',name='No, undo P-2').click(); p.get_by_role('button',name='No, undo P-2').wait_for(state='detached'); p.evaluate('queue')
+        p.get_by_role('button',name='Yes, I decided P-1').click(); p.get_by_role('button',name='Yes, I decided P-1').wait_for(state='detached')
         p.get_by_role('button',name='Put my idea text back').click(); p.evaluate('queue')
         assert '| P-2 | Sell user data | Money | High | AI | proposed |' in p.evaluate(f"__read('{prop}')")
         got=p.evaluate(f"__read('{idea_path}')")
         assert got==mine and p.locator('#guard').count()==0, (got==mine, p.locator('#guard').count() and p.locator('#guard').inner_text(), p.evaluate(f"__read('{prop}')")[-400:])
+        # Someone swaps the key: the page notices, refuses to sign, and the founder takes back control.
+        put('product-knowledge/03-PROJECT-MEMORY/APPROVAL-KEY.json',json.dumps({'x':json.loads(keyfile)['y'],'y':json.loads(keyfile)['x']}))
+        p.locator('#refresh').click(); p.evaluate('queue')
+        assert 'is not yours' in p.locator('#key').inner_text()
+        before=signs()[1]; p.get_by_role('button',name='Approve P-2').click(); p.evaluate('queue')
+        assert signs()[1]==before and 'not the one in this browser' in p.locator('#status').inner_text()
+        p.once('dialog',lambda d:d.accept()); p.get_by_role('button',name='Use this browser’s key').click(); p.get_by_text('Your approvals are signed with a key').wait_for()
+        assert json.loads(signs()[0])['x']==json.loads(keyfile)['x']
         fits()
 
         # Example app and its dashboard.
