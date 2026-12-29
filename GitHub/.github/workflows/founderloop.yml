@@ -26,7 +26,7 @@ jobs:
           python-version: '3.12'
       - name: Compare this change with the founder's notebook
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: origin/${{ github.event.pull_request.base.ref }} # as it is now, so an old change cannot skip a newer key
           CHANGE: ${{ github.event.pull_request.head.sha }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
