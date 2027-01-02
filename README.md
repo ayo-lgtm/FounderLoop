@@ -7,7 +7,9 @@ That works across sessions and across tools. Created by Ayomikun Samson Olabisi 
 ## Start here
 
 [Download the kit](https://github.com/ayo-lgtm/FounderLoop/archive/refs/heads/main.zip), unzip it,
-and open **START-HERE.html** in your browser. It asks one question and gives you the right setup:
+and open **START-HERE.html** in your browser. Choose **I have an idea** or **I already have a product**. Copy the instructions into your AI builder. For an existing product, ask it to draft your notebook from evidence before changing anything. **Explore my files** previews local folder names and file types without uploading them.
+
+### Optional advanced setup
 
 | You build with… | Use | Needs |
 | --- | --- | --- |
