@@ -107,6 +107,8 @@ share this blank kit. No cloud account is needed for any edition.
 
 ## Checks
 
+[Optional verification for coding agents](Verification/README.md) records which local checks ran against a clean Git commit. It works separately from the notebook and never grants approval.
+
 From the kit root: `python kit_test.py` (installer paths and documents), `python make_example.py`
 (rebuilds the example history), and in `Pro/`: `python .product-framework/selftest.py`,
 `meaning_test.py`, `graph_test.py`. `python ui_test.py` drives the pages in a browser and needs
