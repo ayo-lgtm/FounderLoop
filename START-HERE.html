@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FounderLoop · Start here</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#143e35;font:17px/1.55 system-ui;overflow-wrap:anywhere}header{background:#103d36;color:#fff;padding:24px 6%;font-size:23px}main{max-width:960px;margin:40px auto;padding:0 5%}h1{font:normal clamp(40px,7vw,72px)/1.02 Georgia;letter-spacing:-1.5px;max-width:820px;margin:16px 0}small{letter-spacing:2px;font-weight:700}section{background:#fff;padding:24px;border-radius:16px;margin:18px 0;border:1px solid #d9dfd5}h2{margin:0 0 4px;font-size:22px}.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.path{border:2px solid #d9dfd5;border-radius:16px;padding:18px;background:#fff}.path[aria-current=true]{border-color:#105348;background:#eef6ec}.path h3{margin:0 0 6px;font-size:19px}.path p{margin:0 0 10px}a.btn,button{display:inline-block;background:#105348;color:#fff;padding:11px 18px;text-decoration:none;border-radius:24px;margin:5px 6px 0 0;font:inherit;cursor:pointer;border:0}a.quiet{background:#fff;color:#105348;border:1px solid #738e83}textarea{width:100%;padding:16px;background:#eff6ee;min-height:320px;font:16px/1.5 system-ui;border:1px solid #819786;border-radius:12px;color:inherit}ol.loop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:0;list-style:none;counter-reset:s}ol.loop li{background:#dff0dc;border-radius:12px;padding:14px;counter-increment:s}ol.loop li:before{content:counter(s);font:28px Georgia;display:block}.note{font-size:15px;color:#3d5f55}footer{margin:32px 0;color:#47685d}</style>
 <header>◉ <b>FounderLoop</b></header>
-<main><small>START HERE</small><h1>Build with AI. Stay in control.</h1>
-<p>FounderLoop is a project notebook you share with your AI builder. It remembers what you asked for, what actually got built, what was really tested, and what still needs your decision. That works even when you switch tools.</p>
-
-<section><h2>See it in two minutes</h2><p>A fictional studio takes bookings. Choose 10 AM twice, then look at the evidence. Could two different phones still take the same slot?</p><a class="btn" href="Example/index.html">Try the example →</a> <a class="btn quiet" href="Example/MY-PRODUCT.html">See its dashboard</a></section>
+<main><small>START HERE</small><h1>Where are you starting?</h1>
+<section><button id="idea">I have an idea</button><button id="built">I already have a product</button>
+<div hidden id="guide"><h2 id="step"></h2><label id="question" for="answer"></label><input id="answer" style="width:100%;padding:12px;font:inherit"><p>Give this message to your AI builder. Keep private details inside your approved workspace.</p><button id="take">Copy my instructions</button><details><summary>Read my instructions</summary><textarea aria-label="Instructions" readonly id="instructions"></textarea></details></div>
+<details><summary style="cursor:pointer;padding:14px 0"><b>Explore my files</b></summary><p>Choose a project folder on this device to see its structure. Only names are used. Nothing is uploaded or saved. Choose again to refresh.</p><input style="max-width:100%" type="file" webkitdirectory multiple id="folderPick"><div id="folderView" style="max-height:340px;overflow:auto;overflow-wrap:anywhere" aria-live="polite"></div></details></section><details><summary>Examples and advanced setup</summary><section><h2>See it in two minutes</h2><p>A fictional studio takes bookings. Choose 10 AM twice, then look at the evidence. Could two different phones still take the same slot?</p><a class="btn" href="Example/index.html">Try the example →</a> <a class="btn quiet" href="Example/MY-PRODUCT.html">See its dashboard</a></section>
 
 <section><h2>Start your own project</h2><p>Which describes you? Choose one. You can move up later without losing anything.</p>
 <div class="paths" role="list">
@@ -17,7 +17,7 @@
 
 <section><h2>Every session, the same four steps</h2><ol class="loop"><li><b>Start</b><br>“Read AGENTS.md and tell me where we are.”</li><li><b>Agree</b><br>One example that must work, one that must be refused.</li><li><b>Build</b><br>One small change. Ask to see it tried both ways.</li><li><b>Close</b><br>Read the handoff: what changed, what wasn’t tested, your next decision.</li></ol>
 <p>In your project, open <b>MY-NOTEBOOK.html</b>. It walks you through twelve steps from idea to launch, shows which parts are yours to write, and is where you approve or reject what your AI proposes.</p><p>The handbook has a ready-made prompt for each situation, from describing your idea to launching.</p><a class="btn" href="Handbook.html">Open the handbook →</a></section>
-<footer>Ayomikun Samson Olabisi · MIT · Keep your project notebook private. Share only this blank kit.</footer></main>
+</details><footer>Ayomikun Samson Olabisi · MIT · Keep your project notebook private. Share only this blank kit.</footer></main>
 <script>
 const P={
  lite:{help:'Download and unzip this kit somewhere outside your app. Replace the brackets, then paste this into your coding assistant.',
@@ -28,4 +28,46 @@ const P={
   manual:'Pro keeps everything on your computer. No account or cloud service is needed.'}};
 document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const k=b.dataset.show,p=P[k];document.querySelectorAll('.path').forEach(e=>e.setAttribute('aria-current',String(e.id==='path-'+k)));document.getElementById('setup').hidden=false;document.getElementById('setup-help').textContent=p.help;document.getElementById('prompt').value=p.text;document.getElementById('manual').textContent=p.manual;document.getElementById('copy').textContent='Copy setup message';const t=document.getElementById('prompt');t.focus();t.scrollTop=0;t.setSelectionRange(0,0)});
 document.getElementById('copy').onclick=async e=>{const t=document.getElementById('prompt');t.select();try{await navigator.clipboard.writeText(t.value);e.target.textContent='Copied ✓'}catch(_){e.target.textContent='Selected · press Ctrl+C or ⌘C'}};
+</script><script>
+function showFolder(input){
+ const view=document.getElementById('folderView'), root=new Map()
+ let count=0
+ for(const file of input.files){
+ const parts=file.webkitRelativePath.split('/')
+ if(parts.some(p=>p.startsWith('.')||['node_modules','__pycache__','vendor'].includes(p)))continue
+ let node=root
+ for(const part of parts){if(!node.has(part))node.set(part,new Map());node=node.get(part)}
+ count++
+ }
+ view.textContent=count+' files shown · Hidden files and common dependency folders excluded.'
+ const hints={js:'App instructions',ts:'App instructions',css:'Page styling',html:'Page structure',md:'Written notes',json:'Structured data or settings',py:'Python instructions',svg:'Graphic'}
+ function draw(map,parent){
+ for(const [name,children] of [...map].sort(([a],[b])=>a.localeCompare(b))){
+ const box=document.createElement(children.size?'details':'div')
+ box.style.paddingLeft='12px'
+ if(children.size){
+ const label=document.createElement('summary');label.textContent=name;label.style.cursor='pointer';box.append(label)
+ box.ontoggle=()=>{if(box.open&&box.childElementCount===1)draw(children,box)}
+ }else box.textContent=name+' — '+(hints[name.split('.').pop().toLowerCase()]||'File')
+ parent.append(box)
+ }}
+ draw(root,view)
+}
+{
+const el=id=>document.getElementById(id)
+el('folderPick').onchange=e=>showFolder(e.target)
+for(const mode of ['idea','built'])el(mode).onclick=()=>{
+const existing=mode==='built'
+el('guide').hidden=false
+el('step').textContent=existing?'Map what I already have':'Plan my first version'
+el('question').textContent=existing?'Product name (optional)':'Who should this help, and how?'
+const field=el('answer');field.value=''
+field.oninput=()=>{
+el('take').textContent='Copy my instructions'
+el('instructions').value=(existing?'Review the existing product using authorized read-only sources. Reconstruct its current state from files, tests, releases and usage evidence. Never invent original intent. Ask only about gaps.':'Help me define a first version. Ask one plain-language question at a time. Mark everything as planned until verified.')+'\nMy context: '+field.value+'\nDraft a FounderLoop notebook using the kit if available. Show me what it does, who uses it, what works, what needs attention, and my next decision. Map each feature to actual files and explain their purpose, dependencies and checks in everyday language. Cite evidence and dates. Mark unknowns. Keep technical details expandable. Wait for my approval before writing anything. Preserve approved history and propose future changes separately. Do not deploy or publish.'
+}
+field.oninput();field.focus()
+}
+el('take').onclick=async e=>{const t=el('instructions');try{await navigator.clipboard.writeText(t.value);e.target.textContent='Copied ✓'}catch{t.parentElement.open=true;t.select();e.target.textContent='Select and copy the message below'}}
+}
 </script></html>
